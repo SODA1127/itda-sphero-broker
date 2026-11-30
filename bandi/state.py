@@ -83,6 +83,10 @@ state = {
     "deploy": {"stage": "", "still": 0.0},
     # R1을 흔들면 지진 — 테스트 중 로봇을 손으로 옮기면 오발동하므로 끌 수 있게
     "shake_detect": _load_setting("shake_detect", 1, 0, 1) >= 0.5,
+    # R1 조도로 정전 감지 — 테스트 중 로봇을 가리거나 불을 끄면 오발동하므로 끌 수 있게
+    "light_detect": _load_setting("light_detect", 1, 0, 1) >= 0.5,
+    "lux": None,                # R1 조도 (lux) — 마지막으로 읽은 값
+    "sim_lux": 300.0,           # 시뮬레이션 조도 — 대시보드에서 바꿔 정전 흉내
     # 앱이 보낸 셀피 카메라 정면 방위 (자북 기준 시계 방향 도). quality: 1 = 폰 세움, 0 = 눕힘
     "phone": {"azimuth": None, "quality": 0.0, "accuracy": None, "ts": 0.0},
     # 나침반 자동 에임 진행 상태 (로봇별)
@@ -163,6 +167,7 @@ def _save_settings():
                 "route": state["route"],
                 "deploy_slot": state["deploy_slot"],
                 "shake_detect": int(state["shake_detect"]),
+                "light_detect": int(state["light_detect"]),
                 "uturn_side": _uturn_learned["side"], "uturn_along": _uturn_learned["along"],
                 "corner_slide": _uturn_learned["corner_slide"],
                 "coast_floor2": _uturn_learned["coast_floor2"], "coast_floor1": _uturn_learned["coast_floor1"]}

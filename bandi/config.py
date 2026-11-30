@@ -21,6 +21,13 @@ FLOORPLAN_PDF   = os.path.join(ROOT, "팔달관_도면.pdf")
 
 SHAKE_THRESHOLD = 2.5          # G  — 이 이상이면 흔들기 신호로 판정
 
+# 정전 — R1 조도 센서 (bandi/light.py)
+BLACKOUT_LUX       = 10.0      # 이 미만이면 어두움
+BLACKOUT_SEC       = 3.0       # 어두움이 이만큼 이어지면 정전 신호
+BLACKOUT_RESET_LUX = 20.0      # 이 이상으로 밝아져야 '다시 밝아짐' (경계값에서 깜빡임 방지)
+E1_MIN_DIP_SEC     = 0.3       # 이보다 짧은 어두움은 E1(오인식)로도 안 남김
+LIGHT_POLL_SEC     = 0.5       # 조도 읽는 주기
+
 SIGNAL_COOLDOWN = 10           # 초  — 한 번 신호 후 재차단 시간
 
 # 구간 = (헤딩, 거리 m). 헤딩 0° = R2 스마트폰 셀피 카메라 정면 = 경로 첫 구간 방향.

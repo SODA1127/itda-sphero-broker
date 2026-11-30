@@ -166,6 +166,11 @@
     </div>
     <div class="sub-label" style="margin-top:6px;">가속도계 (G) — 흔들기 임계: {{ cfg.SHAKE_THRESHOLD }}G
       <button class="btn btn-reset" id="btnShake" onclick="toggleShake()" style="margin-left:8px;padding:2px 9px;font-size:11px;">🌍 흔들기 감지 —</button></div>
+    <div class="sub-label" style="margin-top:6px;">조도 <b id="luxVal">—</b> lux — {{ cfg.BLACKOUT_LUX|int }} lux 미만 {{ cfg.BLACKOUT_SEC|int }}초면 정전
+      <button class="btn btn-reset" id="btnLight" onclick="toggleLight()" style="margin-left:8px;padding:2px 9px;font-size:11px;">💡 정전 감지 —</button>
+      <span id="simLuxBox" hidden style="margin-left:6px;">시뮬 조도
+        <button class="btn btn-reset" onclick="setSimLux(3)" style="padding:2px 7px;font-size:11px;">끄기 (3 lux)</button>
+        <button class="btn btn-reset" onclick="setSimLux(300)" style="padding:2px 7px;font-size:11px;">켜기 (300 lux)</button></span></div>
 
     <div class="path-steps" id="pathSteps2f"></div>
     <div class="progress-bar"><div class="progress-inner" id="pathProgress2f" style="width:0%"></div></div>

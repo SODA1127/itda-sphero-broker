@@ -66,6 +66,9 @@ def api_status():
             "server_ip":     _lan_ip(),
             "app_url":       f"http://{_lan_ip()}:{rt.port}",
             "shake_detect":  state["shake_detect"],
+            "light_detect":  state["light_detect"],
+            "lux":           state["lux"],
+            "sim_lux":       state["sim_lux"] if state["sim_mode"] else None,
             "phone":         {**state["phone"],
                               "age": round(time.time() - state["phone"]["ts"], 1) if state["phone"]["ts"] else None},
             "aim":           state["aim"],
@@ -308,6 +311,29 @@ def api_shake():
         state["shake_detect"] = on
     _save_settings()
     log_event(f"🌍 R1 흔들기 지진 감지 {'켬' if on else '끔 — 테스트 중 로봇을 옮겨도 지진으로 보지 않음'}")
+    return jsonify({"ok": True, "on": on})
+
+
+@bp.route("/api/light", methods=["POST"])
+def api_light():
+    """R1 조도 정전 감지 켜기/끄기 {on}, 시뮬레이션이면 가짜 조도 {sim_lux}"""
+    data = flask_request.get_json(silent=True) or {}
+    if "sim_lux" in data:
+        if not state["sim_mode"]:
+            return jsonify({"ok": False, "error": "시뮬레이션 모드에서만"}), 400
+        try:
+            lux = max(0.0, float(data["sim_lux"]))
+        except (TypeError, ValueError):
+            return jsonify({"ok": False, "error": "조도가 숫자가 아님"}), 400
+        with _state_lock:
+            state["sim_lux"] = lux
+        log_event(f"💡 (시뮬레이션) R1 조도 {lux:g} lux")
+        return jsonify({"ok": True, "sim_lux": lux})
+    on = bool(data.get("on"))
+    with _state_lock:
+        state["light_detect"] = on
+    _save_settings()
+    log_event(f"💡 R1 조도 정전 감지 {'켬' if on else '끔 — 테스트 중 불을 끄거나 로봇을 가려도 정전으로 보지 않음'}")
     return jsonify({"ok": True, "on": on})
 
 

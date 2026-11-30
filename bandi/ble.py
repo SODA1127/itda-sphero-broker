@@ -1,10 +1,11 @@
-"""BLE 연결 — Sphero 연결·센서 스트리밍·하트비트, R1 흔들기(지진) 감지"""
+"""BLE 연결 — Sphero 연결·센서 스트리밍·하트비트, R1 흔들기(지진)·조도(정전) 감지"""
 
 import contextlib
 import threading
 import time
 
 from .config import SHAKE_QUIET_SEC, SHAKE_THRESHOLD, _AIM_LABEL
+from . import light as _light
 from . import matrix as _mx
 from .hw import LOC_INTERVAL_MS, _is_real, _make_loc_listener, _scroll_connected, _set_led
 from .nav import _clear_trail, _reset_origin
@@ -81,6 +82,7 @@ def _broker_main(sim: bool):
         rt.bolt_2f = _Dummy()
         rt.bolt_1f = _Dummy()
         rt.bolt_r2 = _Dummy()
+        _light.start(None, threading.Event(), sim=True)     # 대시보드 가짜 조도로 정전 판단
         # SIM 모드: 실제 BLE 연결 아님 → connected는 False 유지
         while True:
             time.sleep(30)
@@ -205,6 +207,8 @@ def _broker_main(sim: bool):
 
         # 하트비트: 30초마다 배터리 조회 (stop event로 중단 가능)
         _broker_stop_evt.clear()
+        if _is_real(b2) and hasattr(b2, "get_ambient_light_sensor_value"):
+            _light.start(b2, _broker_stop_evt)               # R1 조도 → 정전 (연결 해제되면 멈춤)
         while not _broker_stop_evt.wait(30):
             try:
                 bat2 = b2.get_battery_percentage()

@@ -90,6 +90,15 @@ function update() {
       const sb = document.getElementById('btnShake');
       sb.textContent = shakeOn ? '🌍 흔들기 지진 감지: 켜짐' : '🌍 흔들기 지진 감지: 꺼짐 (테스트용)';
       sb.style.color = shakeOn ? '' : 'var(--yel)';
+      lightOn = !!d.light_detect;
+      const lb = document.getElementById('btnLight');
+      lb.textContent = lightOn ? '💡 정전 감지: 켜짐' : '💡 정전 감지: 꺼짐 (테스트용)';
+      lb.style.color = lightOn ? '' : 'var(--yel)';
+      const lux = d.lux;
+      const lv = document.getElementById('luxVal');
+      lv.textContent = lux == null ? '—' : Math.round(lux);
+      lv.style.color = lux != null && lux < BANDI.BLACKOUT_LUX ? 'var(--red)' : '';
+      document.getElementById('simLuxBox').hidden = !d.sim_mode;
 
       // counter
       document.getElementById('triggerCount').textContent = d.trigger_count;
@@ -137,3 +146,7 @@ function setSpheroName(sel, name) {
 // R1 흔들기 지진 감지 — 테스트 중에는 꺼 두면 로봇을 손으로 옮겨도 지진이 발동하지 않음
 let shakeOn = true;
 function toggleShake() { postJSON('/api/shake', { on: !shakeOn }); }
+// R1 조도 정전 감지 — 테스트 중 불을 끄거나 로봇을 가릴 때는 끔
+let lightOn = true;
+function toggleLight() { postJSON('/api/light', { on: !lightOn }); }
+function setSimLux(lux) { postJSON('/api/light', { sim_lux: lux }); }
