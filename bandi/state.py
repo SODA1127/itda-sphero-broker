@@ -24,6 +24,7 @@ from .config import (
     SPHERO_1F_NAME,
     SPHERO_2F_NAME,
     SPHERO_R2_NAME,
+    SPHERO_R4_NAME,
     _load_aim_trim,
     _load_route,
     _load_setting,
@@ -36,6 +37,8 @@ class _Runtime:
     bolt_2f = None          # 연결된 BOLT (없으면 None)
     bolt_1f = None
     bolt_r2 = None
+    bolt_r4 = None          # R4 — 시각장애인이 들고 걷는 로봇 (주행 안 함)
+    r1_ir_on = False        # R1 IR 송출 중 (R2 따라가기·R4 거리 감시가 같이 씀)
     triggered = False       # 재난 신호 처리 중
     trigger_ts = 0.0
     run_gen = 0             # 트리거·리셋마다 증가 — 이전 세대 주행 스레드는 스스로 멈춘다
@@ -70,7 +73,8 @@ state = {
     "latency": None,            # 트리거 → 선두 출발 (초)
     "log": [],
     "sim_mode": False,
-    "names": {"floor2": SPHERO_2F_NAME, "floor1": SPHERO_1F_NAME, "rear": SPHERO_R2_NAME},
+    "names": {"floor2": SPHERO_2F_NAME, "floor1": SPHERO_1F_NAME, "rear": SPHERO_R2_NAME,
+              "spare": SPHERO_R4_NAME},
     "connecting": False,
     "speeds": _load_speeds(),
     "r2_delay": _load_setting("r2_delay", DEFAULT_R2_DELAY_SEC, 0, 30),
@@ -87,6 +91,9 @@ state = {
     "light_detect": _load_setting("light_detect", 1, 0, 1) >= 0.5,
     "lux": None,                # R1 조도 (lux) — 마지막으로 읽은 값
     "sim_lux": 300.0,           # 시뮬레이션 조도 — 대시보드에서 바꿔 정전 흉내
+    # R4 (시각장애인 휴대): carried 들어 올림 · ir off | wait | ok | lost (R1 IR 인식)
+    "spare": {"connected": False, "battery": 0, "carried": False, "ir": "off"},
+    "r4_sim_seen": True,        # 시뮬레이션: R4가 R1 IR을 보는지
     # 앱이 보낸 셀피 카메라 정면 방위 (자북 기준 시계 방향 도). quality: 1 = 폰 세움, 0 = 눕힘
     "phone": {"azimuth": None, "quality": 0.0, "accuracy": None, "ts": 0.0},
     # 나침반 자동 에임 진행 상태 (로봇별)

@@ -7,6 +7,7 @@ import time
 from .config import SHAKE_QUIET_SEC, SHAKE_THRESHOLD, _AIM_LABEL
 from . import light as _light
 from . import matrix as _mx
+from . import r4 as _r4
 from .hw import LOC_INTERVAL_MS, _is_real, _make_loc_listener, _scroll_connected, _set_led
 from .nav import _clear_trail, _reset_origin
 from .scenario import trigger_signal
@@ -82,7 +83,10 @@ def _broker_main(sim: bool):
         rt.bolt_2f = _Dummy()
         rt.bolt_1f = _Dummy()
         rt.bolt_r2 = _Dummy()
-        _light.start(None, threading.Event(), sim=True)     # 대시보드 가짜 조도로 정전 판단
+        rt.bolt_r4 = _Dummy()
+        sim_evt = threading.Event()
+        _light.start(None, sim_evt, sim=True)     # 대시보드 가짜 조도로 정전 판단
+        _r4.start(sim_evt, sim=True)              # 대시보드 버튼으로 R4 들기·멀어짐
         # SIM 모드: 실제 BLE 연결 아님 → connected는 False 유지
         while True:
             time.sleep(30)
@@ -92,24 +96,30 @@ def _broker_main(sim: bool):
         name_2f = state["names"]["floor2"]
         name_1f = state["names"]["floor1"]
         name_r2 = state["names"]["rear"]
+        name_r4 = state["names"].get("spare", "")
 
     if name_r2 and name_r2 in (name_2f, name_1f):
         log_event(f"⚠ R2 이름({name_r2})이 다른 슬롯과 같음 — R2 연결 스킵")
         name_r2 = ""
+    if name_r4 and name_r4 in (name_2f, name_1f, name_r2):
+        log_event(f"⚠ R4 이름({name_r4})이 다른 슬롯과 같음 — R4 연결 스킵")
+        name_r4 = ""
 
     toy_2f = _connect_sphero(name_2f, "2층(R1)") if name_2f else None
     toy_1f = _connect_sphero(name_1f, "1층(R3)") if name_1f else None
     toy_r2 = _connect_sphero(name_r2, "2층 후방(R2)") if name_r2 else None
+    toy_r4 = _connect_sphero(name_r4, "R4(시각장애인 휴대)") if name_r4 else None
 
     with _state_lock:
         state["floor2"]["connected"] = bool(toy_2f)
         state["floor1"]["connected"] = bool(toy_1f)
         state["rear"]["connected"]   = bool(toy_r2)
+        state["spare"].update(connected=bool(toy_r4), carried=False, ir="off")
         state["connecting"] = False
         state["aim"] = {k: {"status": "", "msg": ""} for k in ("floor2", "rear", "floor1")}
     _clear_trail()
 
-    connected = [f for f, t in [("2F", toy_2f), ("1F", toy_1f), ("R2", toy_r2)] if t]
+    connected = [f for f, t in [("2F", toy_2f), ("1F", toy_1f), ("R2", toy_r2), ("R4", toy_r4)] if t]
     skipped   = [f for f, n in [("2F", name_2f), ("1F", name_1f), ("R2", name_r2)] if not n]
     if skipped:
         log_event(f"ℹ️  {', '.join(skipped)} 이름 없음 — 스킵")
@@ -167,7 +177,25 @@ def _broker_main(sim: bool):
         b2 = _enter(stack, toy_2f, "floor2", "2층(R1)")
         b1 = _enter(stack, toy_1f, "floor1", "1층(R3)")
         br = _enter(stack, toy_r2, "rear", "2층 후방(R2)")
-        rt.bolt_2f, rt.bolt_1f, rt.bolt_r2 = b2, b1, br
+        b4 = _enter(stack, toy_r4, "spare", "R4(시각장애인 휴대)")
+        rt.bolt_2f, rt.bolt_1f, rt.bolt_r2, rt.bolt_r4 = b2, b1, br, b4
+        if _is_real(b4):
+            try:
+                b4.wake()
+            except Exception:
+                pass
+            _set_led(b4, 0, 120, 255)                    # 파랑 — 수납함 안 R4
+            try:
+                b4.set_compressed_frame_player_single_character(0, 120, 255, "4")
+            except Exception:
+                pass
+            try:
+                b4.sensor_control.set_interval(200)
+                b4.sensor_control.enable('accelerometer')
+                b4.sensor_control.add_sensor_data_listener(_r4.on_accel)
+                log_event("📡 R4 가속도 스트리밍 시작 — 들어 올리면 감지")
+            except Exception as e:
+                log_event(f"⚠ R4 가속도 스트리밍 불가: {e} — 들어 올림 감지 꺼짐")
 
         # wake → 매트릭스 그림 저장 → 초기 LED: 녹색 + 매트릭스 "Floor N" 스크롤 → 잠시 뒤 끔(⓪ 평소 대기)
         for bolt, floor, num, key in [(b2, "2F", "2", "floor2"), (b1, "1F", "1", "floor1"), (br, "R2", "2", "rear")]:
@@ -209,16 +237,20 @@ def _broker_main(sim: bool):
         _broker_stop_evt.clear()
         if _is_real(b2) and hasattr(b2, "get_ambient_light_sensor_value"):
             _light.start(b2, _broker_stop_evt)               # R1 조도 → 정전 (연결 해제되면 멈춤)
+        if _is_real(b4):
+            _r4.start(_broker_stop_evt)                      # 시각장애 모드 안내 중 R4–R1 거리 감시
         while not _broker_stop_evt.wait(30):
             try:
                 bat2 = b2.get_battery_percentage()
                 bat1 = b1.get_battery_percentage()
                 batr = br.get_battery_percentage()
+                bat4 = b4.get_battery_percentage()
                 with _state_lock:
                     state["floor2"]["battery"] = bat2
                     state["floor1"]["battery"] = bat1
                     state["rear"]["battery"]   = batr
-                log_event(f"🔋 배터리 — 2F: {bat2}%  1F: {bat1}%  R2: {batr}%")
+                    state["spare"]["battery"]  = bat4
+                log_event(f"🔋 배터리 — 2F: {bat2}%  1F: {bat1}%  R2: {batr}%" + (f"  R4: {bat4}%" if _is_real(b4) else ""))
             except Exception:
                 pass
 
@@ -226,8 +258,11 @@ def _broker_main(sim: bool):
     rt.bolt_2f = None
     rt.bolt_1f = None
     rt.bolt_r2 = None
+    rt.bolt_r4 = None
+    rt.r1_ir_on = False
     with _state_lock:
         state["floor2"]["connected"] = False
         state["floor1"]["connected"] = False
         state["rear"]["connected"]   = False
+        state["spare"].update(connected=False, ir="off")
     log_event("🔌 Sphero 연결 해제 완료")

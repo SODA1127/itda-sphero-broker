@@ -107,12 +107,16 @@ function update() {
       const inp2f = document.getElementById('inp2f');
       const inp1f = document.getElementById('inp1f');
       const inpR2 = document.getElementById('inpR2');
+      const inpR4 = document.getElementById('inpR4');
       if (!inp2f.dataset.touched) setSpheroName(inp2f, d.names?.floor2);
       if (!inp1f.dataset.touched) setSpheroName(inp1f, d.names?.floor1);
       if (!inpR2.dataset.touched) setSpheroName(inpR2, d.names?.rear);
+      if (!inpR4.dataset.touched) setSpheroName(inpR4, d.names?.spare);
       inp2f.className = d.floor2.connected ? 'ok' : '';
       inp1f.className = d.floor1.connected ? 'ok' : '';
       inpR2.className = d.rear.connected ? 'ok' : '';
+      inpR4.className = d.spare && d.spare.connected ? 'ok' : '';
+      renderR4(d);
 
       // 연결 중 → 버튼 비활성
       const btn = document.getElementById('btnConnect');
@@ -136,7 +140,7 @@ function setSpheroName(sel, name) {
   if (name && ![...sel.options].some(o => o.value === name)) sel.add(new Option(name, name));   // 목록에 없는 저장값도 유지
   sel.value = name;
 }
-['inp2f','inp1f','inpR2'].forEach(id => {
+['inp2f','inp1f','inpR2','inpR4'].forEach(id => {
   const sel = document.getElementById(id);
   sel.add(new Option('— 연결 안 함 —', ''));
   (BANDI.SPHERO_NAMES || []).forEach(n => sel.add(new Option(n, n)));
@@ -150,3 +154,19 @@ function toggleShake() { postJSON('/api/shake', { on: !shakeOn }); }
 let lightOn = true;
 function toggleLight() { postJSON('/api/light', { on: !lightOn }); }
 function setSimLux(lux) { postJSON('/api/light', { sim_lux: lux }); }
+// R4 — 시각장애인 휴대 로봇: 연결·들림·R1 IR 인식 상태
+const R4_IR = { off: '', wait: 'R1 IR 찾는 중', ok: 'R1 가까이 (IR 인식)', lost: 'R1과 멀어짐!' };
+function renderR4(d) {
+  const r = d.spare || {};
+  const on = r.connected || d.sim_mode;
+  const chip = document.getElementById('r4Chip');
+  chip.className = 'ir-chip ' + (r.ir === 'lost' ? 'lost' : r.ir === 'ok' ? 'ok' : r.ir === 'wait' ? 'wait' : 'off');
+  chip.textContent = '🦯 R4 ' + (!on ? '연결 안 됨' : r.carried ? '들림' : '수납함');
+  const parts = [];
+  if (R4_IR[r.ir]) parts.push(R4_IR[r.ir]);
+  if (on && d.target !== 'blind') parts.push('거리 감시는 시각장애 모드에서만');
+  if (r.connected && r.battery) parts.push(`배터리 ${r.battery}%`);
+  document.getElementById('r4Note').textContent = parts.join(' · ');
+  document.getElementById('r4SimBox').hidden = !d.sim_mode;
+}
+function r4Sim(body) { postJSON('/api/r4/sim', body); }

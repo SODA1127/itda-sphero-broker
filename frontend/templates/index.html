@@ -217,6 +217,10 @@
         <label>2층 후방 Sphero 이름 (R2 트롤리)</label>
         <select id="inpR2"></select>
       </div>
+      <div class="field">
+        <label>R4 Sphero 이름 (시각장애인 휴대 · 선택)</label>
+        <select id="inpR4"></select>
+      </div>
     </div>
     <div class="btn-row">
       <button class="btn btn-connect" id="btnConnect" onclick="connectSphero()">🔌 연결 시작</button>
@@ -314,6 +318,15 @@
       <button class="btn btn-ghost nudge-btn" data-dir="-1">◀ 5°</button>
       <button class="btn btn-ghost nudge-btn" data-dir="1">5° ▶</button>
       <span class="sub-label" id="nudgeNote" style="margin:0;">미세 조정 — 따라가는 중 ←/→ 키 (Shift 15°)</span>
+    </div>
+    <div class="manual-row" id="r4Row" title="R4 — 시각장애인이 수납함에서 꺼내 들고 걷는 로봇. 시각장애 모드로 안내하는 동안 R4가 R1 IR을 3초 놓치면 R2 폰이 멈추라고 안내">
+      <span class="ir-chip off" id="r4Chip">🦯 R4 —</span>
+      <span class="sub-label" id="r4Note" style="margin:0;"></span>
+      <span id="r4SimBox" hidden>
+        <button class="btn btn-ghost" onclick="r4Sim({pickup: true})" style="padding:2px 8px;font-size:11px;">R4 들기</button>
+        <button class="btn btn-ghost" onclick="r4Sim({seen: false})" style="padding:2px 8px;font-size:11px;">멀어짐</button>
+        <button class="btn btn-ghost" onclick="r4Sim({seen: true})" style="padding:2px 8px;font-size:11px;">가까워짐</button>
+      </span>
     </div>
     <div class="manual-panel" id="manualPanel" hidden>
       <div class="manual-reason" id="manualReason">수동 조작 중</div>

@@ -13,6 +13,8 @@ SPHERO_1F_NAME  = "SB-D721"   # 1층 Sphero BLE 이름 (R3 대기)
 
 SPHERO_R2_NAME  = "SB-3601"   # 2층 후방 Sphero BLE 이름 (R2, 스마트폰 트롤리)
 
+SPHERO_R4_NAME  = ""          # R4 (시각장애인이 들고 걷는 로봇) — 쓸 때 대시보드에서 고름 (예: SB-9BDE)
+
 SPHERO_NAMES    = ["SB-25D4", "SB-3601", "SB-9BDE", "SB-D721"]   # 대시보드 연결 설정 드롭다운에 나오는 볼트 이름
 
 FLASK_PORT      = 5001
@@ -27,6 +29,17 @@ BLACKOUT_SEC       = 3.0       # 어두움이 이만큼 이어지면 정전 신�
 BLACKOUT_RESET_LUX = 20.0      # 이 이상으로 밝아져야 '다시 밝아짐' (경계값에서 깜빡임 방지)
 E1_MIN_DIP_SEC     = 0.3       # 이보다 짧은 어두움은 E1(오인식)로도 안 남김
 LIGHT_POLL_SEC     = 0.5       # 조도 읽는 주기
+
+# R4 — 시각장애인이 들고 걷는 로봇 (bandi/r4.py)
+R4_PICKUP_G   = 0.35           # 가속도가 1G에서 이만큼 넘게 벗어나면 들어 올린 것
+R4_POLL_SEC   = 0.3            # R4 IR 수신기 확인 주기
+R4_LOST_SEC   = 3.0            # R1 IR을 이만큼 못 잡으면 멀어짐
+R4_REPEAT_SEC = 8.0            # 돌아올 때까지 이 간격으로 다시 안내
+R4_ARM_SEC    = 8.0            # 감시 시작 후 이 안에 한 번도 안 잡히면 로그로 알림 (음성 안내는 한 번 잡힌 뒤부터)
+R4_PICKUP_TTS = "R4를 드셨습니다. 앞 로봇의 안내 소리를 따라 천천히 걸어 주세요."
+R4_LOST_TTS   = "앞 로봇과 멀어졌습니다. 그 자리에 멈춰 주세요. 안내 소리 쪽으로 천천히 다가오세요."
+R4_REPEAT_TTS = "앞 로봇과 멀어졌습니다. 멈춰 주세요."
+R4_BACK_TTS   = "다시 가까워졌습니다. 앞으로 천천히 계속 걸어 주세요."
 
 SIGNAL_COOLDOWN = 10           # 초  — 한 번 신호 후 재차단 시간
 

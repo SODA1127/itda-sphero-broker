@@ -25,6 +25,7 @@ from .. import matrix as _mx
 from ..hw import _bolt_of, _halt, _idle, _pos, _set_led
 from ..manual import _tts, manual_speed
 from ..nav import _return_home
+from .. import r4 as _r4
 from ..scenario import trigger_signal
 from ..state import (
     _active,
@@ -51,6 +52,7 @@ def api_status():
             "floor2":        state["floor2"],
             "floor1":        state["floor1"],
             "rear":          state["rear"],
+            "spare":         state["spare"],
             "trigger_count": state["trigger_count"],
             "phase":         state["phase"],
             "disaster":      state["disaster"],
@@ -99,7 +101,8 @@ def api_connect():
     name_2f = (data.get("name_2f") or "").strip()
     name_1f = (data.get("name_1f") or "").strip()
     name_r2 = (data.get("name_r2") or "").strip()
-    if not name_2f and not name_1f and not name_r2:
+    name_r4 = (data.get("name_r4") or "").strip()
+    if not name_2f and not name_1f and not name_r2 and not name_r4:
         return jsonify({"ok": False, "error": "이름을 최소 하나 입력하세요"}), 400
 
     with _state_lock:
@@ -108,14 +111,17 @@ def api_connect():
         state["names"]["floor2"] = name_2f   # 비워도 클리어
         state["names"]["floor1"] = name_1f   # 비워도 클리어
         state["names"]["rear"]   = name_r2   # 비워도 클리어
+        state["names"]["spare"]  = name_r4   # 비워도 클리어
         state["floor2"]["connected"] = False
         state["floor1"]["connected"] = False
         state["rear"]["connected"]   = False
+        state["spare"]["connected"]  = False
         state["connecting"] = True
 
     rt.bolt_2f = None
     rt.bolt_1f = None
     rt.bolt_r2 = None
+    rt.bolt_r4 = None
 
     log_event(f"🔌 재연결 요청 — 2F: {name_2f}  1F: {name_1f}  R2: {name_r2}")
     t = threading.Thread(target=_broker_main, args=(False,), daemon=True)
@@ -206,6 +212,7 @@ def api_reset():
         rt.triggered = False
     for k in _ROBOT_KEYS:                    # ⓪ 평소 대기 — LED·매트릭스 끔
         _idle(k)
+    _r4.reset()
     log_event("🔄 수동 리셋")
     return jsonify({"ok": True})
 
@@ -335,6 +342,21 @@ def api_light():
     _save_settings()
     log_event(f"💡 R1 조도 정전 감지 {'켬' if on else '끔 — 테스트 중 불을 끄거나 로봇을 가려도 정전으로 보지 않음'}")
     return jsonify({"ok": True, "on": on})
+
+
+@bp.route("/api/r4/sim", methods=["POST"])
+def api_r4_sim():
+    """시뮬레이션 — R4 들기 {pickup: true} · R1 IR 보임/안 보임 {seen: bool}"""
+    if not state["sim_mode"]:
+        return jsonify({"ok": False, "error": "시뮬레이션 모드에서만"}), 400
+    data = flask_request.get_json(silent=True) or {}
+    if data.get("pickup"):
+        _r4.mark_pickup("시뮬레이션")
+    if "seen" in data:
+        with _state_lock:
+            state["r4_sim_seen"] = bool(data["seen"])
+        log_event(f"🦯 (시뮬레이션) R4 {'R1 가까이' if data['seen'] else 'R1과 멀어짐'}")
+    return jsonify({"ok": True, "spare": state["spare"], "seen": state["r4_sim_seen"]})
 
 
 @bp.route("/api/discover")

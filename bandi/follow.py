@@ -150,6 +150,7 @@ def _ir_begin():
     try:
         from spherov2.commands.sensor import Sensor
         _ir_cmd(Sensor.start_robot_to_robot_infrared_broadcasting, rt.bolt_2f, IR_FAR_CH, IR_NEAR_CH)
+        rt.r1_ir_on = True
         return True
     except Exception as e:
         log_event(f"  📡 R1 IR 송출 실패 — IR 끊김 감지 꺼짐 ({e})")
@@ -160,6 +161,7 @@ def _ir_end():
         try:
             from spherov2.commands.sensor import Sensor
             _ir_cmd(Sensor.stop_robot_to_robot_infrared_broadcasting, rt.bolt_2f)
+            rt.r1_ir_on = False
         except Exception:
             pass
 
