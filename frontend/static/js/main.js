@@ -117,6 +117,7 @@ function update() {
       inpR2.className = d.rear.connected ? 'ok' : '';
       inpR4.className = d.spare && d.spare.connected ? 'ok' : '';
       renderR4(d);
+      renderTakeover(d);
 
       // 연결 중 → 버튼 비활성
       const btn = document.getElementById('btnConnect');
@@ -170,3 +171,27 @@ function renderR4(d) {
   document.getElementById('r4SimBox').hidden = !d.sim_mode;
 }
 function r4Sim(body) { postJSON('/api/r4/sim', body); }
+function hbSim(robot) { postJSON('/api/hb/sim', { robot }); }
+function r4Resume() {
+  fetch('/api/r4/resume', { method: 'POST' }).then(r => r.json())
+    .then(j => { if (!j.ok) alert(j.error); update(); }).catch(console.error);
+}
+// 로봇 고장 → 예비 R4 긴급 투입 안내 (E5)
+const ROLE_LABEL = { floor2: 'R1', rear: 'R2', floor1: 'R3' };
+function renderTakeover(d) {
+  const t = d.takeover || {};
+  const failed = ['floor2', 'rear', 'floor1'].filter(k => d[k] && d[k].failed).map(k => ROLE_LABEL[k]);
+  const box = document.getElementById('takeoverNote');
+  let msg = '';
+  if (t.key && t.stage === 'placing') {
+    const r = ROLE_LABEL[t.key];
+    msg = `🛟 ${r} 고장 → 예비 R4가 ${r} 역할로 투입됨. R4를 ${r}가 멈춘 자리에 놓고 ${r} 자동 에임 뒤 눌러 주세요.`;
+  } else if (t.key && t.stage === 'running') {
+    msg = `🛟 R4가 ${ROLE_LABEL[t.key]} 대신 주행 중 (재연결 전까지 R4가 이 역할)`;
+  } else if (failed.length) {
+    msg = `🛑 ${failed.join(', ')} 고장 — 대신할 예비 R4 없음 (R4 연결 확인 · 수동 조작 · 상황 해제)`;
+  }
+  box.style.display = msg ? '' : 'none';
+  document.getElementById('takeoverText').textContent = msg;
+  document.getElementById('btnResume').hidden = !(t.key && t.stage === 'placing');
+}

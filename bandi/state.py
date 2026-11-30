@@ -39,6 +39,8 @@ class _Runtime:
     bolt_r2 = None
     bolt_r4 = None          # R4 — 시각장애인이 들고 걷는 로봇 (주행 안 함)
     r1_ir_on = False        # R1 IR 송출 중 (R2 따라가기·R4 거리 감시가 같이 씀)
+    fail_info = {}          # 고장 난 로봇별 {route: 못 간 (헤딩, m) 목록, pos: 마지막 좌표, end_char}
+    takeover_evt = threading.Event()   # '▶ R4로 이어서 출발' 신호
     triggered = False       # 재난 신호 처리 중
     trigger_ts = 0.0
     run_gen = 0             # 트리거·리셋마다 증가 — 이전 세대 주행 스레드는 스스로 멈춘다
@@ -94,6 +96,8 @@ state = {
     # R4 (시각장애인 휴대): carried 들어 올림 · ir off | wait | ok | lost (R1 IR 인식)
     "spare": {"connected": False, "battery": 0, "carried": False, "ir": "off"},
     "r4_sim_seen": True,        # 시뮬레이션: R4가 R1 IR을 보는지
+    # R4 긴급 투입: key = R4가 넘겨받은 역할, stage "" | placing(놓고 에임 대기) | running | aborted
+    "takeover": {"key": None, "stage": ""},
     # 앱이 보낸 셀피 카메라 정면 방위 (자북 기준 시계 방향 도). quality: 1 = 폰 세움, 0 = 눕힘
     "phone": {"azimuth": None, "quality": 0.0, "accuracy": None, "ts": 0.0},
     # 나침반 자동 에임 진행 상태 (로봇별)

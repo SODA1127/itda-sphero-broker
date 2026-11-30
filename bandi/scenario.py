@@ -27,6 +27,7 @@ from .follow import _run_r2_delayed, _run_r2_follow
 from .hw import _drive, _halt, _set_led
 from .manual import _queue_tts
 from .nav import _run_path, _trail, _trail_lock
+from .spare import follow_spare, run_path_spare
 from .state import (
     _active,
     _set_phase,
@@ -138,7 +139,7 @@ def _run_2f_then_1f(gen):
     if r1_on or r2_on:
         if not r1_on:
             log_event("ℹ️  R1 미연결 — R2만 R1 경로를 따라 주행")
-        if not _run_path(rt.bolt_2f, path_r1, "floor2", "2F",
+        if not run_path_spare("floor2", path_r1, "2F",
                          move_color=(255, 80, 0), done_color=(255, 0, 0), gen=gen):
             return
         if r1_on and route.get("end_heading") is not None:   # 경로 끝: 정한 방향을 보게 제자리 회전 → 조금 전진 (③: 180° · 0.3m)
@@ -178,7 +179,7 @@ def _run_2f_then_1f(gen):
         return
     _set_phase("handoff")
     if _active("floor1"):
-        if not _run_path(rt.bolt_1f, EVAC_PATH_1F, "floor1", "1F",
+        if not run_path_spare("floor1", EVAC_PATH_1F, "1F",
                          move_color=(0, 100, 255), done_color=(0, 255, 0), gen=gen):
             return
         log_event("🚪 R3 비상구 도달")
@@ -194,12 +195,11 @@ def _test_paths(gap):
 
 def _run_test_path(key, gen, path):
     label = _AIM_LABEL[key]
-    bolt = {"floor2": rt.bolt_2f, "rear": rt.bolt_r2, "floor1": rt.bolt_1f}[key]
     try:
         if key == "rear" and _active("floor2"):
-            _run_r2_follow(gen, fallback_path=path)
+            follow_spare(gen, lambda resume=None: _run_r2_follow(gen, fallback_path=path, resume=resume))
             return
-        _run_path(bolt, path, key, f"{label}(테스트)", move_color=(0, 200, 255), done_color=(0, 255, 0), gen=gen)
+        run_path_spare(key, path, f"{label}(테스트)", move_color=(0, 200, 255), done_color=(0, 255, 0), gen=gen)
     finally:
         with _state_lock:
             state[key]["done"] = False      # 실제 경로 '도착'으로 표시되지 않게

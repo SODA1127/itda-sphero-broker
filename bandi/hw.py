@@ -132,7 +132,10 @@ def _drive(key, bolt, heading, speed):
         _sim_advance(key)
         _sim_pose[key][2], _sim_pose[key][3] = heading % 360, speed
     if bolt is not None:
-        bolt.drive_control.roll_start(int(heading) % 360, int(speed))
+        try:
+            bolt.drive_control.roll_start(int(heading) % 360, int(speed))
+        except Exception:
+            pass                       # 연결 끊김 — 하트비트가 고장으로 판정 (bandi/spare.py)
 
 def _drive_reverse(key, bolt, heading, speed):
     """앞을 heading으로 둔 채 뒤로 — spherov2 roll_start(음수)는 180°를 더해 돌아선 뒤 원래 앞쪽으로 가 버림"""

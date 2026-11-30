@@ -30,6 +30,11 @@ BLACKOUT_RESET_LUX = 20.0      # 이 이상으로 밝아져야 '다시 밝아짐
 E1_MIN_DIP_SEC     = 0.3       # 이보다 짧은 어두움은 E1(오인식)로도 안 남김
 LIGHT_POLL_SEC     = 0.5       # 조도 읽는 주기
 
+# 하트비트 — 로봇 고장 감지 (bandi/spare.py). HB_MISS회 이어서 답이 없으면 고장 → E5 → 예비 R4 투입
+HB_SEC     = 1.0               # 확인 주기
+HB_TIMEOUT = 1.5               # 이 안에 답이 없으면 1회 미수신
+HB_MISS    = 3                 # 이만큼 이어지면 고장
+
 # R4 — 시각장애인이 들고 걷는 로봇 (bandi/r4.py)
 R4_PICKUP_G   = 0.35           # 가속도가 1G에서 이만큼 넘게 벗어나면 들어 올린 것
 R4_POLL_SEC   = 0.3            # R4 IR 수신기 확인 주기

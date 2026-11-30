@@ -30,6 +30,7 @@ from .hw import (
     _vec,
 )
 from .manual import _queue_tts
+from .config import HB_MISS, HB_SEC, HB_TIMEOUT
 from .state import (
     _active,
     _mark_motion_end,
@@ -251,6 +252,7 @@ def _nav_to(key, bolt, ctx, target_of, heading, speed, cancelled, calib=True, ho
                 time.sleep(0.05)
                 continue
             return "noloc"
+        ctx["last_p"] = p                         # 고장 나면 R4가 이어받을 좌표
         if ctx.get("start") is None:
             ctx["start"] = p
         tx, ty = target_of(ctx["start"])
@@ -277,6 +279,8 @@ def _nav_to(key, bolt, ctx, target_of, heading, speed, cancelled, calib=True, ho
         spd = speed if eff > NAV_SLOW_CM else max(min(NAV_MIN_SPEED, speed), int(speed * eff / NAV_SLOW_CM))
         _drive(key, bolt, round(heading + dev), spd)
         time.sleep(0.05)
+
+HB_DETECT_SEC = HB_SEC * HB_MISS + HB_TIMEOUT * HB_MISS + 1.5   # 위치가 끊긴 뒤 고장 판정을 기다리는 최대 시간
 
 REST_SETTLE_SEC = 1.0          # 멈춘 뒤 미끄러짐이 끝날 때까지 기다리는 시간
 COAST_LEARN_MIN_PAUSE = 0.8   # 꺾기 전 정지가 이보다 길어야 미끄러짐이 끝난 위치로 학습
@@ -318,7 +322,25 @@ def _learn_coast(key, label, goal, pos, pause, stop=None):
 def _run_path_nav(bolt, path, state_key, label, move_color, done_color, gen=None, turn_pause=None):
     """위치 기반 경로 실행 — 구간 끝 지점을 좌표로 정해 놓고 도착할 때까지 보정하며 간다"""
     def cancelled():
-        return gen is not None and gen != rt.run_gen
+        return (gen is not None and gen != rt.run_gen) or state[state_key].get("failed")
+
+    def record_fail():
+        """고장 — 못 간 나머지 경로와 마지막 좌표를 남김 (예비 R4가 이어서 감, bandi/spare.py)"""
+        lp = ctx.get("last_p")
+        route, j0 = [], cur["i"] + 1 if cur["i"] is not None else 0
+        if cur["i"] is not None and lp is not None and ctx.get("start") is not None:
+            k, h = cur["k"], cur["h"]
+            gx, gy = ctx["start"][0] + offs[k][0], ctx["start"][1] + offs[k][1]
+            ux, uy = _vec(h)
+            rem = max(0.0, (gx - lp[0]) * ux + (gy - lp[1]) * uy) / 100
+            if rem >= 0.05:
+                route.append((h, round(rem, 2)))
+        for j in range(j0, len(path)):
+            if meters[j] > 0:
+                route.append((path[j][1], meters[j]))
+        rt.fail_info[state_key] = {"route": route, "pos": lp, "end_char": path[-1][3]}
+        log_event(f"  🛑 {label} 고장 — 남은 경로 {sum(m for _, m in route):.2f}m"
+                  + (f", 마지막 좌표 ({lp[0]:.0f}, {lp[1]:.0f})" if lp else ""))
 
     def mark(p):
         with _trail_lock:
@@ -340,9 +362,13 @@ def _run_path_nav(bolt, path, state_key, label, move_color, done_color, gen=None
                 state[state_key]["done"] = True
         _mark_motion_end()
         if not ok:
-            log_event(f"⏹ {label} 주행 중단 (상황 해제)")
+            if state[state_key].get("failed") and (gen is None or gen == rt.run_gen):
+                record_fail()
+            else:
+                log_event(f"⏹ {label} 주행 중단 (상황 해제)")
         return ok
 
+    cur = {"i": None, "k": None, "h": None}
     with _state_lock:
         state[state_key]["moving"] = True
         state[state_key]["done"]   = False
@@ -399,6 +425,7 @@ def _run_path_nav(bolt, path, state_key, label, move_color, done_color, gen=None
                 state["latency"] = lat
             log_event(f"⏱ 트리거→선두 출발 {lat:.1f}s (목표 ≤ 2.0s)")
         k = leg + 1
+        cur.update(i=i, k=k, h=heading)
         t0 = time.time()
         res = _nav_to(state_key, bolt, ctx, lambda st, k=k: (st[0] + offs[k][0], st[1] + offs[k][1]),
                       heading, speed, cancelled)
@@ -410,6 +437,14 @@ def _run_path_nav(bolt, path, state_key, label, move_color, done_color, gen=None
         leg += 1
         if res == "cancel":
             return finish(False)
+        if res == "noloc" and _is_real(bolt):
+            # 위치가 끊김 — 로봇이 꺼졌으면 곧 하트비트가 고장으로 판정 → 그때는 R4 투입을 위해 멈춤
+            _halt(state_key, bolt, heading)
+            t_end = time.time() + HB_DETECT_SEC
+            while time.time() < t_end and not cancelled() and _raw(state_key) is None:
+                time.sleep(0.1)
+            if cancelled():
+                return finish(False)
         if res == "noloc":
             log_event(f"⚠ {label} 위치 신호 끊김 — 남은 구간은 시간 기반")
             raise_exception("E4", f"{label} 위치 센서 끊김")

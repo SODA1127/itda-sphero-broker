@@ -26,6 +26,7 @@ from ..hw import _bolt_of, _halt, _idle, _pos, _set_led
 from ..manual import _tts, manual_speed
 from ..nav import _return_home
 from .. import r4 as _r4
+from .. import spare as _spare
 from ..scenario import trigger_signal
 from ..state import (
     _active,
@@ -53,6 +54,7 @@ def api_status():
             "floor1":        state["floor1"],
             "rear":          state["rear"],
             "spare":         state["spare"],
+            "takeover":      state["takeover"],
             "trigger_count": state["trigger_count"],
             "phase":         state["phase"],
             "disaster":      state["disaster"],
@@ -116,6 +118,9 @@ def api_connect():
         state["floor1"]["connected"] = False
         state["rear"]["connected"]   = False
         state["spare"]["connected"]  = False
+        state["takeover"] = {"key": None, "stage": ""}
+        for k in ("floor2", "floor1", "rear"):
+            state[k].update(failed=False, by_r4=False)
         state["connecting"] = True
 
     rt.bolt_2f = None
@@ -213,6 +218,7 @@ def api_reset():
     for k in _ROBOT_KEYS:                    # ⓪ 평소 대기 — LED·매트릭스 끔
         _idle(k)
     _r4.reset()
+    _spare.reset()
     log_event("🔄 수동 리셋")
     return jsonify({"ok": True})
 
@@ -342,6 +348,25 @@ def api_light():
     _save_settings()
     log_event(f"💡 R1 조도 정전 감지 {'켬' if on else '끔 — 테스트 중 불을 끄거나 로봇을 가려도 정전으로 보지 않음'}")
     return jsonify({"ok": True, "on": on})
+
+
+@bp.route("/api/r4/resume", methods=["POST"])
+def api_r4_resume():
+    """'▶ R4로 이어서 출발' — 고장 난 로봇 자리에 R4를 놓고 에임한 뒤 누름"""
+    ok, err = _spare.resume()
+    return jsonify({"ok": ok, "error": err}), (200 if ok else 409)
+
+
+@bp.route("/api/hb/sim", methods=["POST"])
+def api_hb_sim():
+    """(시뮬레이션) 로봇 고장 흉내 — {robot: floor2|rear|floor1}"""
+    if not state["sim_mode"]:
+        return jsonify({"ok": False, "error": "시뮬레이션 모드에서만"}), 400
+    key = (flask_request.get_json(silent=True) or {}).get("robot")
+    if key not in ("floor2", "rear", "floor1"):
+        return jsonify({"ok": False, "error": "robot은 floor2/rear/floor1"}), 400
+    _spare.on_failure(key, "시뮬레이션 — 하트비트 3회 미수신 흉내")
+    return jsonify({"ok": True, "takeover": state["takeover"]})
 
 
 @bp.route("/api/r4/sim", methods=["POST"])

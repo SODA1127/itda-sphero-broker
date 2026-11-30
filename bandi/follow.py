@@ -8,7 +8,9 @@ import time
 from .config import FOLLOW_END_GAP_M, _build_2f_paths, mode_factor
 from .hw import _angle_of, _drive, _halt, _is_real, _loc_rot, _norm180, _pos, _raw, _set_led, _set_matrix, _vec
 from .manual import _enter_manual, nudge_deg
+from .spare import follow_spare
 from .nav import (
+    HB_DETECT_SEC,
     NAV_MIN_SPEED,
     NAV_SLOW_CM,
     _calibrate_axes,
@@ -178,10 +180,11 @@ def _set_ir(status):
     with _state_lock:
         state["ir"] = status
 
-def _run_r2_follow(gen, fallback_path=None):
-    """R2가 R1 발자국을 간격만큼 뒤에서 따라감. R1이 끝나면 도착 간격까지 다가가 멈춤"""
+def _run_r2_follow(gen, fallback_path=None, resume=None):
+    """R2가 R1 발자국을 간격만큼 뒤에서 따라감. R1이 끝나면 도착 간격까지 다가가 멈춤.
+    resume: R2가 고장 나 예비 R4가 이어받을 때 — 고장 전까지 모은 R1 발자국으로 이어서 따라감"""
     key, bolt, label = "rear", rt.bolt_r2, "R2"
-    cancelled = lambda: gen != rt.run_gen or state["manual"]["on"]
+    cancelled = lambda: gen != rt.run_gen or state["manual"]["on"] or state[key].get("failed")
     if state["manual"]["on"]:
         log_event(f"  🎮 {label} 수동 조작 중 — 자동 따라가기 생략")
         return False
@@ -203,6 +206,10 @@ def _run_r2_follow(gen, fallback_path=None):
     r1_start = _common("floor2", r1_now) if r1_now is not None else (p0[0], p0[1] + gap)
     d0 = math.hypot(r1_start[0] - p0[0], r1_start[1] - p0[1]) or gap
     crumbs = [(p0[0], p0[1], 0.0), (r1_start[0], r1_start[1], d0)]   # R2 출발점 → R1이 출발 전 있던 자리
+    idx0 = 0
+    if resume and resume.get("crumbs"):
+        crumbs = list(resume["crumbs"])              # 고장 전 R1 발자국 그대로 — 모서리를 가로지르지 않게
+        idx0 = min(range(len(crumbs) - 1), key=lambda i: math.hypot(crumbs[i][0] - p0[0], crumbs[i][1] - p0[1]))
     with _trail_lock:
         if not _wpts[key]:
             _wpts[key].append(p0)
@@ -211,12 +218,15 @@ def _run_r2_follow(gen, fallback_path=None):
         state[key].update(moving=True, done=False, step=1, progress_m=0.0)
     _set_led(bolt, 255, 180, 0)
     _set_matrix(bolt, 255, 180, 0, "^")
-    log_event(f"  📍 {label} R1 좌표 따라가기 — 간격 {gap:g}cm, 도착 간격 {end_gap:g}cm · "
-              f"먼저 R1 출발 자리 ({r1_start[0]:.0f}, {r1_start[1]:.0f})로 {d0:.0f}cm")
+    if resume and resume.get("crumbs"):
+        log_event(f"  📍 {label} R1 좌표 이어서 따라가기 — 고장 전 R1 발자국 {crumbs[-1][2] / 100:.1f}m부터")
+    else:
+        log_event(f"  📍 {label} R1 좌표 따라가기 — 간격 {gap:g}cm, 도착 간격 {end_gap:g}cm · "
+                  f"먼저 R1 출발 자리 ({r1_start[0]:.0f}, {r1_start[1]:.0f})로 {d0:.0f}cm")
     _trace(None)
     _trace("t,R1x,R1y,R1s,R2x,R2y,R2s,target_s,heading,moving,leader_done")
-    r2_s, idx, moving, last_s, last_t, cur_h = 0.0, 0, False, 0.0, time.time(), 0
-    ok, leader_seen, t_start = False, False, time.time()
+    r2_s, idx, moving, last_s, last_t, cur_h = 0.0, idx0, False, 0.0, time.time(), 0
+    ok, leader_seen, t_start = False, bool(resume), time.time()
     corner_done_s = -1e9            # 이미 멈춰 돈 모서리 (다시 잡지 않게)
     ir_on = _ir_begin()
     ir_t0, ir_last, ir_poll = time.time(), None, 0.0
@@ -269,8 +279,20 @@ def _run_r2_follow(gen, fallback_path=None):
             leader_seen = True
         # R1이 실제로 출발한 걸 본 뒤에 멈추면 '끝'. 3초 안에 출발 안 하면 R1 없이 끝난 것으로
         leader_done = (leader_seen and not state["floor2"]["moving"]) or (not leader_seen and time.time() - t_start > 3)
+        if state["floor2"].get("failed"):
+            leader_done = False                  # R1 고장 — 예비 R4가 이어서 갈 때까지 지금 간격으로 기다림
         target_s = crumbs[-1][2] - (end_gap if leader_done else gap)
         p = _pos(key, bolt)
+        if p is None and _is_real(bolt):
+            # 위치 끊김 — R2가 꺼졌으면 곧 하트비트가 고장으로 판정 (예비 R4 투입). 그 전에 다시 오면 계속
+            _halt(key, bolt, cur_h)
+            moving = False
+            t_end = time.time() + HB_DETECT_SEC
+            while time.time() < t_end and not cancelled() and _pos(key, bolt) is None:
+                time.sleep(0.1)
+            if cancelled():
+                break
+            p = _pos(key, bolt)
         if p is None:
             log_event(f"⚠ {label} 위치 신호 끊김 — 따라가기 중단")
             raise_exception("E4", f"{label} 위치 센서 끊김")
@@ -459,6 +481,9 @@ def _run_r2_follow(gen, fallback_path=None):
     if ok:
         _set_led(bolt, 255, 0, 0)
         log_event(f"✅ {label} R1 뒤 {end_gap:g}cm 도착 (따라간 거리 {r2_s / 100:.2f}m)")
+    elif state[key].get("failed") and gen == rt.run_gen:
+        rt.fail_info[key] = {"route": None, "pos": track[-1] if track else None, "crumbs": list(crumbs)}
+        log_event(f"  🛑 {label} 고장 — 따라가기 멈춤 (예비 R4가 이어서 따라감)")
     elif state["manual"]["on"]:
         log_event(f"⏸ {label} 자동 따라가기 멈춤 — 수동 조작으로 넘김")
     elif cancelled():
@@ -478,6 +503,6 @@ def _run_r2_delayed(gen, delay, path):
                 return
             time.sleep(0.05)
     if _active("floor2"):
-        return _run_r2_follow(gen)
+        return follow_spare(gen, lambda resume=None: _run_r2_follow(gen, resume=resume))
     _run_path(rt.bolt_r2, path, "rear", "R2",
               move_color=(255, 180, 0), done_color=(255, 0, 0), gen=gen)

@@ -49,6 +49,10 @@
       </div>
       <div class="note" id="triggerNote"></div>
       <div class="note" id="deployNote" style="display:none;"></div>
+      <div class="note" id="takeoverNote" style="display:none;border-color:var(--red);">
+        <span id="takeoverText"></span>
+        <button class="btn btn-connect" id="btnResume" onclick="r4Resume()" style="margin-left:8px;padding:3px 10px;font-size:12px;">▶ R4로 이어서 출발</button>
+      </div>
     </div>
     <!-- 안내 대상 모드 -->
     <div class="card">
@@ -326,6 +330,10 @@
         <button class="btn btn-ghost" onclick="r4Sim({pickup: true})" style="padding:2px 8px;font-size:11px;">R4 들기</button>
         <button class="btn btn-ghost" onclick="r4Sim({seen: false})" style="padding:2px 8px;font-size:11px;">멀어짐</button>
         <button class="btn btn-ghost" onclick="r4Sim({seen: true})" style="padding:2px 8px;font-size:11px;">가까워짐</button>
+        · 고장 흉내
+        <button class="btn btn-ghost" onclick="hbSim('floor2')" style="padding:2px 8px;font-size:11px;">R1</button>
+        <button class="btn btn-ghost" onclick="hbSim('rear')" style="padding:2px 8px;font-size:11px;">R2</button>
+        <button class="btn btn-ghost" onclick="hbSim('floor1')" style="padding:2px 8px;font-size:11px;">R3</button>
       </span>
     </div>
     <div class="manual-panel" id="manualPanel" hidden>

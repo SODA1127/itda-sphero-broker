@@ -42,6 +42,8 @@ def _blind_guiding():
 
 def on_accel(data):
     """R4 가속도 콜백 — 1G에서 R4_PICKUP_G 넘게 벗어나면 들어 올린 것으로"""
+    if not isinstance(data, dict) or "accelerometer" not in data:
+        return                         # 다른 역할로 투입돼 위치만 받는 중
     try:
         acc = data.get("accelerometer", {})
         g = (float(acc.get("x", 0) or 0) ** 2 + float(acc.get("y", 0) or 0) ** 2

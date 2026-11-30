@@ -8,6 +8,7 @@ from .config import SHAKE_QUIET_SEC, SHAKE_THRESHOLD, _AIM_LABEL
 from . import light as _light
 from . import matrix as _mx
 from . import r4 as _r4
+from . import spare as _spare
 from .hw import LOC_INTERVAL_MS, _is_real, _make_loc_listener, _scroll_connected, _set_led
 from .nav import _clear_trail, _reset_origin
 from .scenario import trigger_signal
@@ -239,20 +240,22 @@ def _broker_main(sim: bool):
             _light.start(b2, _broker_stop_evt)               # R1 조도 → 정전 (연결 해제되면 멈춤)
         if _is_real(b4):
             _r4.start(_broker_stop_evt)                      # 시각장애 모드 안내 중 R4–R1 거리 감시
+        _spare.start(_broker_stop_evt)                       # 하트비트 → 고장이면 예비 R4 투입
         while not _broker_stop_evt.wait(30):
-            try:
-                bat2 = b2.get_battery_percentage()
-                bat1 = b1.get_battery_percentage()
-                batr = br.get_battery_percentage()
-                bat4 = b4.get_battery_percentage()
-                with _state_lock:
-                    state["floor2"]["battery"] = bat2
-                    state["floor1"]["battery"] = bat1
-                    state["rear"]["battery"]   = batr
-                    state["spare"]["battery"]  = bat4
-                log_event(f"🔋 배터리 — 2F: {bat2}%  1F: {bat1}%  R2: {batr}%" + (f"  R4: {bat4}%" if _is_real(b4) else ""))
-            except Exception:
-                pass
+            bats = {}
+            for key, bolt in (("floor2", rt.bolt_2f), ("floor1", rt.bolt_1f), ("rear", rt.bolt_r2), ("spare", rt.bolt_r4)):
+                if not _is_real(bolt) or state[key].get("failed"):
+                    continue
+                try:
+                    bats[key] = bolt.get_battery_percentage()       # 한 로봇이 고장 나도 나머지는 계속
+                except Exception:
+                    pass
+            with _state_lock:
+                for key, v in bats.items():
+                    state[key]["battery"] = v
+            if bats:
+                names = {"floor2": "2F", "floor1": "1F", "rear": "R2", "spare": "R4"}
+                log_event("🔋 배터리 — " + "  ".join(f"{names[k]}: {v}%" for k, v in bats.items()))
 
     # with 블록 종료 → BLE 연결 해제됨
     rt.bolt_2f = None
