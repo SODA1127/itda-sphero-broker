@@ -3,8 +3,9 @@
 import threading
 import time
 
+from . import matrix as _mx
 from .config import _AIM_LABEL
-from .hw import _idle_later, _set_led
+from .hw import _idle_later, _is_real, _set_led
 from .nav import _reset_origin
 from .state import _state_lock, log_event, rt, state
 
@@ -96,3 +97,18 @@ def _auto_aim(key, azimuth):
     except Exception as e:
         _set_aim_status(key, "error", f"실패: {e}")
         log_event(f"🧭 {label} 나침반 자동 에임 실패: {e}")
+    finally:
+        _restore_matrix(key, bolt)
+
+
+def _restore_matrix(key, bolt):
+    """북쪽 찾기(나침반 보정) 중 BOLT 펌웨어가 매트릭스에 나침반을 그리며 저장해 둔 그림(애니메이션)을 덮어씀
+    → 그대로 두면 이후 '길 안내 화살표'를 틀어도 나침반이 나옴. 그림을 다시 올리고 화면 기억을 지움"""
+    if not _is_real(bolt):
+        return
+    try:
+        _mx.forget(bolt)
+        _mx.prepare(bolt)
+        _mx.redraw(key)
+    except Exception as e:
+        log_event(f"  [Matrix] {_AIM_LABEL[key]} 에임 뒤 그림 다시 올리기 실패: {e}")
