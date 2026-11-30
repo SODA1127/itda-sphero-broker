@@ -88,9 +88,10 @@ const keyTimers = {};
 function keyDown(cmd) {
   if (!manualOn || keyTimers[cmd]) return;
   const send = () => fetch('/api/manual/drive', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                                  body: JSON.stringify({ cmd }) }).catch(() => {});
+                                                  body: JSON.stringify({ cmd }) })
+    .then(r => r.json()).then(showManualDrive).catch(() => {});
   send();
-  keyTimers[cmd] = setInterval(send, cmd === 'a' || cmd === 'd' ? 250 : 150);
+  keyTimers[cmd] = setInterval(send, 150);   // A/D는 누르고 있으면 서버가 계속 돎 (톡 = 15°)
   document.querySelector(`.key[data-cmd="${cmd}"]`)?.classList.add('down');
 }
 function keyUp(cmd) {
@@ -99,7 +100,14 @@ function keyUp(cmd) {
   delete keyTimers[cmd];
   document.querySelector(`.key[data-cmd="${cmd}"]`)?.classList.remove('down');
   if (cmd === 'w' || cmd === 's') fetch('/api/manual/drive', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                                                             body: JSON.stringify({ cmd: 'stop' }) }).catch(() => {});
+                                                             body: JSON.stringify({ cmd: 'stop' }) })
+    .then(r => r.json()).then(showManualDrive).catch(() => {});
+}
+// 조작 응답으로 방향·속도 표시를 바로 갱신 (상태 폴링 0.8~2초를 기다리지 않게)
+function showManualDrive(j) {
+  if (!j || !j.ok) return;
+  document.getElementById('manualHeading').textContent = `방향 ${j.heading}° · 속도 ${j.speed ?? '—'} (R2 주행 속도 설정)` +
+    (j.cmd === 'w' ? ' · 전진 중' : j.cmd === 's' ? ' · 후진 중' : '');
 }
 function stopAllKeys() { Object.keys(keyTimers).forEach(keyUp); }
 document.querySelectorAll('.key[data-cmd]').forEach(b => {

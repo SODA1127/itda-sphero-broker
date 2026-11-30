@@ -7,18 +7,13 @@ from flask import Blueprint, jsonify, request as flask_request
 from .. import matrix as _mx
 from ..aim import PHONE_HEADING_MAX_AGE
 from ..follow import _set_ir
-from ..hw import _drive, _drive_reverse, _halt, _set_matrix
+from ..hw import _set_matrix
 from ..manual import (
     MANUAL_MATRIX,
-    MANUAL_TURN_DEG,
     _enter_manual,
     _exit_manual,
-    _flush_manual_turn,
-    _log_manual_drive,
-    _manual_last,
-    _manual_lock,
+    manual_command,
     manual_speed,
-    _note_manual_turn,
     _nudge,
     _queue_tts,
 )
@@ -67,30 +62,8 @@ def api_manual_drive():
         return jsonify({"ok": False, "error": "수동 조작 모드 아님"}), 409
     if cmd not in ("w", "a", "s", "d", "stop"):
         return jsonify({"ok": False, "error": "cmd는 w/a/s/d/stop"}), 400
-    with _manual_lock:
-        _manual_last["ts"] = time.time()
-        prev = m["cmd"]
-        speed = manual_speed()
-        if cmd in ("a", "d"):
-            _note_manual_turn(m["heading"])
-            m["heading"] = int(m["heading"] + (MANUAL_TURN_DEG if cmd == "d" else -MANUAL_TURN_DEG)) % 360
-            if m["cmd"] == "s":
-                _drive_reverse("rear", rt.bolt_r2, m["heading"], speed)   # 후진 중이면 앞 방향만 바꿈
-            else:                                              # 전진 중이면 방향만, 서 있으면 제자리 회전
-                _drive("rear", rt.bolt_r2, m["heading"], speed if m["cmd"] == "w" else 0)
-        elif cmd == "w":
-            m["cmd"] = "w"
-            _drive("rear", rt.bolt_r2, m["heading"], speed)
-        elif cmd == "s":
-            m["cmd"] = "s"
-            _drive_reverse("rear", rt.bolt_r2, m["heading"], speed)   # 방향 그대로 뒤로
-        else:
-            m["cmd"] = None
-            _halt("rear", rt.bolt_r2, m["heading"])
-        if m["cmd"] != prev:                       # 전진·후진·정지가 바뀔 때만 기록
-            _flush_manual_turn(force=True)
-            _log_manual_drive(m["cmd"], m["heading"])
-    return jsonify({"ok": True, "heading": m["heading"]})
+    heading = manual_command(cmd)
+    return jsonify({"ok": True, "heading": heading, "cmd": m["cmd"], "speed": manual_speed()})
 
 @bp.route("/api/manual/matrix", methods=["POST"])
 def api_manual_matrix():
