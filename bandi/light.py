@@ -49,6 +49,8 @@ def light_loop(bolt, stop_evt, sim=False):
     warned = False
     while not stop_evt.wait(LIGHT_POLL_SEC):
         if sim:
+            if any(state[k]["connected"] for k in ("floor2", "rear", "floor1")):
+                continue                              # --sim으로 켠 뒤 실제 로봇 연결 — 실제 R1 조도 루프가 맡음
             lux = state.get("sim_lux")
             if lux is None:
                 continue

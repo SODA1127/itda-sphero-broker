@@ -150,7 +150,11 @@ def _tick(sim):
 def monitor_loop(stop_evt, sim=False):
     """시각장애 모드 안내 중에만 R4–R1 거리 감시 (stop_evt가 set되면 끝)"""
     while not stop_evt.wait(R4_POLL_SEC):
-        on = (sim or (state["spare"]["connected"] and _is_real(rt.bolt_r4))) and _blind_guiding()
+        real = any(state[k]["connected"] for k in ("floor2", "rear", "floor1", "spare"))
+        if sim and real:                  # --sim으로 켠 뒤 실제 로봇 연결 — 실제 R4 감시 루프가 맡음
+            on = False
+        else:
+            on = (sim or (state["spare"]["connected"] and _is_real(rt.bolt_r4))) and _blind_guiding()
         try:
             if on and not _mon["active"]:
                 _begin(sim)
