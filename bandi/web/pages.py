@@ -28,6 +28,7 @@ from ..config import (
     SPHERO_NAMES,
     BLACKOUT_LUX,
     BLACKOUT_SEC,
+    R2_SLOW_BOOST,
     SPEED_REF,
     TARGET_MODES,
 )
@@ -57,7 +58,7 @@ def _frontend_config():
         "ROUTE_2F_LEN_M": [m for _, m in ROUTE_2F_M], "ROUTE_1F_LEN_M": [m for _, m in ROUTE_1F_M],
         "MATRIX_PATTERNS": _mx.catalog(),
         "SPHERO_NAMES": SPHERO_NAMES,
-        "BLACKOUT_LUX": BLACKOUT_LUX, "BLACKOUT_SEC": BLACKOUT_SEC,
+        "BLACKOUT_LUX": BLACKOUT_LUX, "BLACKOUT_SEC": BLACKOUT_SEC, "R2_SLOW_BOOST": R2_SLOW_BOOST,
         "ROUTES_2F": {k: {"label": v["label"], "end": v["end"],
                           "legs": [{"heading": h, "meters": m} for h, m in v["route"]]}
                       for k, v in ROUTES_2F.items()},

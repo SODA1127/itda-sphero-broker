@@ -22,7 +22,7 @@ from .config import (
     DEPLOY_STILL_SEC,
     DEPLOY_THEN_TEST,
     DEPLOY_TURN_WAIT_SEC,
-    TARGET_MODES,
+    mode_factor,
     _ARROW,
     _route_to_path,
 )
@@ -85,7 +85,7 @@ def _deploy_r2(gen, slot_cm, gap_cm, r1_on, out, side_m):
         state[key]["done"] = False
         state[key]["step"] = 1
     _set_led(bolt, *DEPLOY_COLOR)
-    speed = min(255, int(state["speeds"][key] * TARGET_MODES[state["target"]]["mps"]))
+    speed = min(255, int(state["speeds"][key] * mode_factor(key, state["target"])))
     ctx = {"start": _pos(key, bolt), "raw0": _raw(key) if _is_real(bolt) else None}
     with _trail_lock:
         if not _wpts[key] and ctx["start"] is not None:

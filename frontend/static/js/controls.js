@@ -123,7 +123,8 @@ function renderFlow(d) {
   renderRoute(d);
   document.getElementById('targetNote').innerHTML =
     `<b>${tm.label}</b> — ${tm.led}, ${tm.mps} m/s. 음성: ${tm.voice}. ` +
-    `Sphero 속도 ×${tm.mps}, 구간 시간 ÷${tm.mps}로 같은 거리 유지 (다음 주행부터 적용).`;
+    `Sphero 속도 ×${tm.mps}, 구간 시간 ÷${tm.mps}로 같은 거리 유지` +
+    (tm.mps < 1 ? ` · R2(트롤리)는 저속에서 더 느려지므로 ×${+(tm.mps * BANDI.R2_SLOW_BOOST).toFixed(2)}` : '') + ' (다음 주행부터 적용).';
 
   document.getElementById('bots').innerHTML = ROBOTS.map(r => {
     const fall = r.id === 'R2' && followFallen;

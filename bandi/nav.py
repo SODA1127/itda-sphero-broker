@@ -5,7 +5,7 @@ import threading
 import time
 
 from . import matrix as _mx
-from .config import (DRIVE_MPS, FOLLOW_END_GAP_M, SPEED_REF, TARGET_MODES, VOICE_TURN, _AIM_LABEL,
+from .config import (DRIVE_MPS, FOLLOW_END_GAP_M, SPEED_REF, VOICE_TURN, _AIM_LABEL, mode_factor,
                      _ROBOT_KEYS, _path_meters)
 from .hw import (
     _angle_of,
@@ -348,7 +348,7 @@ def _run_path_nav(bolt, path, state_key, label, move_color, done_color, gen=None
         state[state_key]["done"]   = False
         state[state_key]["step"]   = 0
     _set_led(bolt, *move_color)
-    factor = TARGET_MODES[state["target"]]["mps"]
+    factor = mode_factor(state_key, state["target"])
     speed = min(255, int(state["speeds"][state_key] * factor))
     turn_pause = state["turn_pause"] if turn_pause is None else turn_pause
     meters = _path_meters(path)
@@ -669,7 +669,7 @@ def _run_path_time(bolt, path, state_key, label, move_color, done_color, gen=Non
         state[state_key]["step"]   = 0
 
     _set_led(bolt, *move_color)
-    factor = TARGET_MODES[state["target"]]["mps"]
+    factor = mode_factor(state_key, state["target"])
     with _state_lock:
         my_speed = state["speeds"][state_key]
     time_scale = SPEED_REF / my_speed        # 각자 자기 속도로 환산 → 속도를 바꿔도 정해진 거리만 간다

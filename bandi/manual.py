@@ -3,7 +3,7 @@
 import threading
 import time
 
-from .config import TARGET_MODES
+from .config import mode_factor
 from .hw import _halt, _pos, _raw, _set_led, _set_matrix
 from .state import _state_lock, log_event, raise_exception, rt, state
 
@@ -38,7 +38,7 @@ TURN_LOG_GAP_SEC = 0.8     # A/D를 떼고 이만큼 지나면 연속 회전을 
 
 def manual_speed():
     """수동 조작 속도 = 주행 설정의 R2 속도 × 안내 대상 모드 배율 (자동 따라가기와 같은 계산)"""
-    return min(255, int(state["speeds"]["rear"] * TARGET_MODES[state["target"]]["mps"]))
+    return min(255, int(state["speeds"]["rear"] * mode_factor("rear", state["target"])))
 
 
 def _log_manual_drive(cmd, heading, reason=""):

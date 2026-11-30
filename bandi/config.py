@@ -212,8 +212,16 @@ TARGET_MODES = {
     "normal": {"label": "일반",     "icon": "🚶", "mps": 1.0, "led": "표준 화살표",     "voice": "기본 안내 1회"},
     "blind":  {"label": "시각장애", "icon": "🦯", "mps": 0.6, "led": "고휘도 단색 점멸", "voice": "상황·방향 반복 안내"},
     "elder":  {"label": "노인",     "icon": "🧓", "mps": 0.6, "led": "대형 화살표",     "voice": "주기적으로 또렷하게"},
-    "child":  {"label": "어린이",   "icon": "🧒", "mps": 0.8, "led": "친근한 캐릭터",   "voice": "쉽고 짧은 문구"},
+    "child":  {"label": "어린이",   "icon": "🧒", "mps": 0.7, "led": "친근한 캐릭터",   "voice": "쉽고 짧은 문구"},
 }
+
+R2_SLOW_BOOST = 1.2   # 느린 모드(배율 < 1)에서 R2만 더 — 트롤리를 끌면 저속에서 실제 속도가 더 떨어짐
+
+
+def mode_factor(key, target):
+    """안내 대상 모드 속도 배율 — R2는 느린 모드에서 R2_SLOW_BOOST만큼 더 (시간 기반 주행도 같은 값으로 나눠 거리 유지)"""
+    m = TARGET_MODES[target]["mps"]
+    return m * R2_SLOW_BOOST if key == "rear" and m < 1 else m
 
 DISASTERS = {
     "fire":  {"label": "화재", "icon": "🔥", "src": "서버 신호",

@@ -5,7 +5,7 @@ import os
 import tempfile
 import time
 
-from .config import FOLLOW_END_GAP_M, TARGET_MODES, _build_2f_paths
+from .config import FOLLOW_END_GAP_M, _build_2f_paths, mode_factor
 from .hw import _angle_of, _drive, _halt, _is_real, _loc_rot, _norm180, _pos, _raw, _set_led, _set_matrix, _vec
 from .manual import _enter_manual, nudge_deg
 from .nav import (
@@ -187,7 +187,7 @@ def _run_r2_follow(gen, fallback_path=None):
         return False
     gap = state["follow_gap"] * 100
     end_gap = min(FOLLOW_END_GAP_M, state["follow_gap"]) * 100
-    speed = min(255, int(state["speeds"][key] * TARGET_MODES[state["target"]]["mps"]))
+    speed = min(255, int(state["speeds"][key] * mode_factor(key, state["target"])))
     min_spd = max(NAV_MIN_SPEED, int(speed * FOLLOW_MIN_SPEED_RATIO))
     # R2가 출발하는 순간 R1이 실제로 있던 자리 — R2는 먼저 이 점으로 간 뒤 R1이 지나간 길을 따라간다
     # (R1이 직전 복귀 오차 등으로 '정면 간격만큼 앞'에 정확히 있지 않아도 흐름대로 따라가게)
