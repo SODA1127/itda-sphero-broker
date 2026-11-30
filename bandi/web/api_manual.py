@@ -19,6 +19,7 @@ from ..manual import (
     _manual_lock,
     manual_speed,
     _note_manual_turn,
+    _nudge,
     _queue_tts,
 )
 from ..state import _active, _robots_in_motion, log_event, rt, state
@@ -43,6 +44,19 @@ def api_manual():
         if state.get("ir") == "lost":
             _set_ir("off")
     return jsonify({"ok": True, "manual": state["manual"]["on"]})
+
+@bp.route("/api/nudge", methods=["POST"])
+def api_nudge():
+    """R2 미세 조정 — {dir: -1 왼쪽 | 1 오른쪽 | 0 뗌, fast: Shift(15°)}. 누르는 동안 반복 전송"""
+    data = flask_request.get_json(silent=True) or {}
+    try:
+        d = int(data.get("dir", 0))
+    except (TypeError, ValueError):
+        d = 0
+    d = max(-1, min(1, d))
+    _nudge.update(dir=d, fast=bool(data.get("fast")), ts=time.time())
+    following = state["rear"]["moving"] and not state["manual"]["on"]
+    return jsonify({"ok": True, "active": bool(d) and following})
 
 @bp.route("/api/manual/drive", methods=["POST"])
 def api_manual_drive():

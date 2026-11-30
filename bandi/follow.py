@@ -6,8 +6,8 @@ import tempfile
 import time
 
 from .config import FOLLOW_END_GAP_M, TARGET_MODES, _build_2f_paths
-from .hw import _angle_of, _drive, _halt, _is_real, _loc_rot, _norm180, _pos, _raw, _set_led, _set_matrix
-from .manual import _enter_manual
+from .hw import _angle_of, _drive, _halt, _is_real, _loc_rot, _norm180, _pos, _raw, _set_led, _set_matrix, _vec
+from .manual import _enter_manual, nudge_deg
 from .nav import (
     NAV_MIN_SPEED,
     NAV_SLOW_CM,
@@ -222,9 +222,38 @@ def _run_r2_follow(gen, fallback_path=None):
     off_since = None
     _set_ir("wait" if ir_on else "off")
 
+    # 미세 조정: 누르는 동안 경로 방향 ± 각으로 가고, 떼면 옆으로 옮긴 만큼 앞으로 남은 발자국(과 앞으로 올 발자국)을 평행 이동
+    shift = [0.0, 0.0]
+    ndg = {"start": None, "h": 0, "total": 0.0}
+    with _state_lock:
+        state[key]["nudge_cm"] = 0.0
+
+    def nudge_apply(p, s_now):
+        s0, h0 = ndg["start"], ndg["h"]
+        ndg["start"] = None
+        if p is None:
+            return
+        nx, ny = _vec(h0 + 90)                       # 경로 방향의 오른쪽
+        lat = (p[0] - s0[0]) * nx + (p[1] - s0[1]) * ny
+        if abs(lat) < 0.5:
+            return
+        dx, dy = nx * lat, ny * lat
+        shift[0] += dx
+        shift[1] += dy
+        for i, (x, y, cs_) in enumerate(crumbs):
+            if cs_ > s_now:
+                crumbs[i] = (x + dx, y + dy, cs_)
+        ndg["total"] += lat
+        with _state_lock:
+            state[key]["nudge_cm"] = round(ndg["total"], 1)
+        t = ndg["total"]
+        log_event(f"  ↔ {label} 미세 조정 {'오른쪽' if lat > 0 else '왼쪽'} {abs(lat):.1f}cm "
+                  f"(누적 {'오른쪽' if t > 0 else '왼쪽'} {abs(t):.1f}cm)")
+
     def feed():
         lp = _common("floor2", _pos("floor2", rt.bolt_2f))
         if lp is not None and state["floor2"]["moving"]:
+            lp = (lp[0] + shift[0], lp[1] + shift[1])
             lx, ly, ls = crumbs[-1]
             d = math.hypot(lp[0] - lx, lp[1] - ly)
             if d >= FOLLOW_CRUMB_CM:
@@ -280,6 +309,9 @@ def _run_r2_follow(gen, fallback_path=None):
         if math.hypot(p[0] - track[-1][0], p[1] - track[-1][1]) >= 5:
             track.append(p)
         remaining = target_s - r2_s
+        nd = nudge_deg()
+        if ndg["start"] is not None and not nd:
+            nudge_apply(p, r2_s)                     # 뗌 → 옮긴 자리에서 평행하게 계속
         if remaining > last_s + 1 or r2_s > last_s + 1:
             last_s, last_t = r2_s, time.time()
         if remaining <= FOLLOW_TOL_CM:
@@ -312,6 +344,8 @@ def _run_r2_follow(gen, fallback_path=None):
         corner = _crumb_corner(crumbs, max(r2_s, corner_done_s + 20), r2_s + 40)
         if corner is not None and corner[0] > target_s:
             corner = None                       # 목표 지점 너머 모서리 — 지금은 상관없음
+        if corner is not None and ndg["start"] is not None:
+            nudge_apply(p, r2_s)                     # 모서리 처리 전 미세 조정 마무리 (모서리 근처에선 미세 조정 안 함)
         if corner is not None:
             cs, new_h = corner
             to_c = cs - r2_s
@@ -391,6 +425,17 @@ def _run_r2_follow(gen, fallback_path=None):
             time.sleep(0.05)
             continue
         tx, ty = _crumb_point(crumbs, min(r2_s + FOLLOW_LOOKAHEAD_CM, target_s))
+        if nd and not state["manual"]["on"]:       # 미세 조정 중 — 누른 순간 경로 방향 ± 각으로
+            if ndg["start"] is None:
+                base = _angle_of(tx - qx, ty - qy) if math.hypot(tx - qx, ty - qy) > 1 else cur_h
+                ndg.update(start=p, h=base)
+            cur_h = round(ndg["h"] + nd) % 360
+            off_since = None
+            spd = speed if remaining > NAV_SLOW_CM else max(min(min_spd, speed), int(speed * remaining / NAV_SLOW_CM))
+            _drive(key, bolt, cur_h, spd)
+            moving = True
+            time.sleep(0.05)
+            continue
         if off < FOLLOW_DEADBAND_CM:               # 경로선 위 — 경로 방향 그대로
             cur_h = round(_angle_of(tx - qx, ty - qy)) if math.hypot(tx - qx, ty - qy) > 1 else cur_h
         else:                                      # 벗어남 — 앞쪽 지점을 겨눠 돌아옴

@@ -15,7 +15,55 @@ function renderManual(d) {
   chip.className = 'ir-chip ' + (d.ir || 'off');
   chip.textContent = IR_TEXT[d.ir] || 'IR —';
   if (!manualOn) stopAllKeys();
+  r2Following = !!(d.rear && d.rear.moving) && !manualOn;
+  const cm = d.rear && d.rear.nudge_cm;
+  document.getElementById('nudgeNote').textContent = r2Following
+    ? `미세 조정 가능 — ←/→ 키 (Shift 15°)` + (cm ? ` · 누적 ${cm > 0 ? '오른쪽' : '왼쪽'} ${Math.abs(cm)}cm` : '')
+    : '미세 조정 — R2가 따라가는 중에만 (←/→ 키, Shift 15°)' + (cm ? ` · 지난 주행 누적 ${cm > 0 ? '오른쪽' : '왼쪽'} ${Math.abs(cm)}cm` : '');
+  document.querySelectorAll('.nudge-btn').forEach(b => { b.disabled = !r2Following; });
+  if (!r2Following) nudgeUp();
 }
+// ── R2 미세 조정 — 자동 따라가기 중 누르는 동안만 5°(Shift 15°) 틀어 감 ──
+let r2Following = false;
+let nudgeTimer = null, nudgeDir = 0, nudgeFast = false;
+function nudgeSend(dir, fast) {
+  fetch('/api/nudge', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ dir, fast }) }).catch(() => {});
+}
+function nudgeDown(dir, fast) {
+  if (!r2Following || manualOn) return;
+  if (nudgeTimer && nudgeDir === dir && nudgeFast === fast) return;
+  if (nudgeTimer) clearInterval(nudgeTimer);
+  nudgeDir = dir; nudgeFast = fast;
+  nudgeSend(dir, fast);
+  nudgeTimer = setInterval(() => nudgeSend(nudgeDir, nudgeFast), 150);
+  document.querySelector(`.nudge-btn[data-dir="${dir}"]`)?.classList.add('down');
+}
+function nudgeUp() {
+  if (!nudgeTimer) return;
+  clearInterval(nudgeTimer);
+  nudgeTimer = null;
+  document.querySelectorAll('.nudge-btn').forEach(b => b.classList.remove('down'));
+  nudgeDir = 0;
+  nudgeSend(0, false);
+}
+document.querySelectorAll('.nudge-btn').forEach(b => {
+  const dir = parseInt(b.dataset.dir, 10);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); nudgeDown(dir, e.shiftKey); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, nudgeUp));
+});
+const NUDGE_KEY = { ArrowLeft: -1, ArrowRight: 1 };
+document.addEventListener('keydown', e => {
+  const dir = NUDGE_KEY[e.code];
+  if (!dir || manualOn || !r2Following || ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
+  e.preventDefault();
+  nudgeDown(dir, e.shiftKey);
+});
+document.addEventListener('keyup', e => {
+  if (NUDGE_KEY[e.code] === nudgeDir) nudgeUp();
+  else if (e.key === 'Shift' && nudgeTimer) { nudgeFast = false; }
+});
+window.addEventListener('blur', nudgeUp);
 function manualPost(url, body) {
   return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     .then(r => r.json()).then(j => { if (!j.ok) alert(j.error); return j; }).catch(console.error);

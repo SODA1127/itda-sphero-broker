@@ -305,6 +305,11 @@
       <button class="btn btn-ghost" onclick="simIrLost()" title="따라가다 IR이 끊긴 상황을 흉내 내 수동 조작으로 넘김">📡 IR 끊김 테스트</button>
       <span class="ir-chip" id="irChip" title="R2 IR 수신기로 R1 인식 여부 — 따라가는 동안만 확인">IR —</span>
     </div>
+    <div class="manual-row" id="nudgeRow" title="자동 따라가기 중 누르는 동안만 경로에서 5° 틀어 감 (Shift 15°). 떼면 옮긴 자리에서 평행하게 계속">
+      <button class="btn btn-ghost nudge-btn" data-dir="-1">◀ 5°</button>
+      <button class="btn btn-ghost nudge-btn" data-dir="1">5° ▶</button>
+      <span class="sub-label" id="nudgeNote" style="margin:0;">미세 조정 — 따라가는 중 ←/→ 키 (Shift 15°)</span>
+    </div>
     <div class="manual-panel" id="manualPanel" hidden>
       <div class="manual-reason" id="manualReason">수동 조작 중</div>
       <div class="manual-grid">

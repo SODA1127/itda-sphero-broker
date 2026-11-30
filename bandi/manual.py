@@ -15,6 +15,21 @@ MANUAL_HOLD_SEC = 0.5          # W/S 신호가 이만큼 끊기면 정지 (버�
 
 TTS_MAX_AGE    = 15.0          # 폰이 이보다 오래된 TTS는 무시
 
+# R2 미세 조정 — 자동 따라가기 중 ←/→를 누르는 동안만 경로 방향에서 이만큼 틀어 감 (떼면 옮긴 만큼 남은 경로를 평행 이동)
+NUDGE_DEG      = 5
+NUDGE_FAST_DEG = 15            # Shift+←/→
+NUDGE_HOLD_SEC = 0.4           # 신호가 이만큼 끊기면 뗀 것으로 봄 (대시보드는 누르는 동안 0.15초마다 보냄)
+
+_nudge = {"dir": 0, "fast": False, "ts": 0.0}
+
+
+def nudge_deg():
+    """지금 눌린 미세 조정 각 (도, - 왼쪽 / + 오른쪽 / 0 안 누름)"""
+    n = _nudge
+    if not n["dir"] or time.time() - n["ts"] > NUDGE_HOLD_SEC:
+        return 0
+    return n["dir"] * (NUDGE_FAST_DEG if n["fast"] else NUDGE_DEG)
+
 _manual_lock = threading.Lock()
 
 _manual_last = {"ts": 0.0, "turn_ts": 0.0, "turn_from": None}
