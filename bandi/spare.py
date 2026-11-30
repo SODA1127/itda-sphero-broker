@@ -12,7 +12,7 @@ import threading
 import time
 
 from .config import HB_MISS, HB_SEC, HB_TIMEOUT, _AIM_LABEL, _route_to_path, DEFAULT_SPEEDS
-from .hw import _bolt_of, _is_real, _make_loc_listener, _org_off, _set_led, _set_matrix, _sim_pose
+from .hw import _bolt_of, _is_real, _make_loc_listener, _org_off, _raw, _set_led, _set_matrix, _sim_pose
 from .manual import _queue_tts
 from .state import _state_lock, log_event, raise_exception, rt, state
 
@@ -52,14 +52,24 @@ def _ping(key, bolt):
     return bool(box.get("ok"))
 
 
+HB_GRACE_SEC = 10.0    # 연결 직후 (매트릭스 그림 올리기·자동 에임으로 BLE가 바쁨) 이만큼은 확인 안 함
+
+
+def _alive_by_stream(key):
+    """위치 스트리밍(0.1초마다)이 아직 오면 살아 있음 — 명령 응답만 늦는 경우(BLE 바쁨)를 고장으로 안 봄"""
+    return _raw(key) is not None
+
+
 def heartbeat_loop(stop_evt):
+    t_start = time.time()
     while not stop_evt.wait(HB_SEC):
         for key in _BOLT_ATTR:
             bolt = _bolt_of(key)
-            if not state[key]["connected"] or not _is_real(bolt) or state[key].get("failed"):
+            if (not state[key]["connected"] or not _is_real(bolt) or state[key].get("failed")
+                    or time.time() - t_start < HB_GRACE_SEC or state["aim"][key]["status"] == "running"):
                 _hb[key]["miss"] = 0
                 continue
-            if _ping(key, bolt):
+            if _ping(key, bolt) or _alive_by_stream(key):
                 if _hb[key]["miss"]:
                     log_event(f"💓 {_AIM_LABEL[key]} 응답 다시 옴")
                 _hb[key]["miss"] = 0
@@ -92,12 +102,14 @@ def on_failure(key, why):
     _promote(key)
 
 
-def _spare_available():
+def _spare_available(key):
     s = state["spare"]
     if state["takeover"]["key"]:
         return False, "R4가 이미 다른 로봇 대신 투입됨"
-    if not (s["connected"] or state["sim_mode"]) or rt.bolt_r4 is None:
+    if rt.bolt_r4 is None:
         return False, "예비 R4 미연결"
+    if _is_real(_bolt_of(key)) and not (s["connected"] and _is_real(rt.bolt_r4)):
+        return False, "예비 R4 미연결"          # 실제 로봇 고장은 실제 R4만 대신 (시뮬레이션 더미가 넘겨받지 않게)
     if state["target"] == "blind" and s["carried"]:
         return False, "R4는 시각장애인이 들고 있음"
     return True, ""
@@ -105,7 +117,7 @@ def _spare_available():
 
 def _promote(key):
     label = _AIM_LABEL[key]
-    ok, why = _spare_available()
+    ok, why = _spare_available(key)
     if not ok:
         log_event(f"⚠ {label} 역할을 대신할 예비 로봇 없음 ({why}) — 수동 조작·상황 해제로 대응")
         return
