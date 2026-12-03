@@ -25,8 +25,7 @@ function update() {
       document.getElementById('ay').textContent = (acc.y ?? 0).toFixed(2);
       document.getElementById('az').textContent = (acc.z ?? 0).toFixed(2);
       document.getElementById('accWho').textContent = who;
-      document.getElementById('shakeThr').textContent = who === 'R4'
-        ? `1G ± ${BANDI.SHAKE_DEV_R4}G` : `${BANDI.SHAKE_THRESHOLD}G`;
+      document.getElementById('shakeThr').textContent = `1G ± ${BANDI.SHAKE_DEV_R4}G`;
       document.getElementById('senseWho').textContent = who;
 
       const pill = document.getElementById('signalPill');
