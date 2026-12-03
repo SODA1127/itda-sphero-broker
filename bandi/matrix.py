@@ -64,7 +64,6 @@ PATTERNS = {
     "alarm_quake": (["wave", None], ORANGE, 2, None),        # ② 지진 경보 — 주황 깜빡
     "alarm_black": (["bulb", None], WHITE, 2, None),         # ② 정전 경보 — 흰색 깜빡
     "guide":       (["arrow"], GREEN, 1, "^"),               # ⑤ 길 안내 (일반) — 켜둠
-    "guide_blind": (["arrow", None], GREEN_MAX, 2, "^"),     # ⑤ 시각장애 — 최대 밝기, 1초 1번 깜빡
     "guide_big":   (["arrow_big"], GREEN, 1, "^"),           # ⑤ 노인 — 큰 화살표
     "guide_child": (["arrow", "arrow", "face"], GREEN, 1, "^"),  # ⑤ 어린이 — 화살표 2초 · 얼굴 1초
     "person":      (["person", None], YELLOW, 2, "v"),       # ⑩ 사람이 안 따라옴 — 노랑 깜빡
@@ -76,7 +75,7 @@ PATTERNS = {
 }
 _ANIM_ID = {name: i for i, name in enumerate(PATTERNS)}
 
-GUIDE_BY_TARGET = {"normal": "guide", "blind": "guide_blind", "elder": "guide_big", "child": "guide_child"}
+GUIDE_BY_TARGET = {"normal": "guide", "elder": "guide_big", "child": "guide_child"}
 
 # 대시보드 미리보기 버튼 — 수정안 '재난별 동작' 번호 순서
 LABELS = {
@@ -84,7 +83,6 @@ LABELS = {
     "alarm_quake": ("② 지진 경보", "주황 깜빡 · 흔들리는 동안"),
     "alarm_black": ("② 정전 경보", "흰색 깜빡 1.5초"),
     "guide":       ("⑤ 길 안내 · 일반", "초록 켜둠"),
-    "guide_blind": ("⑤ 길 안내 · 시각장애", "초록 최대 밝기 깜빡"),
     "guide_big":   ("⑤ 길 안내 · 노인", "큰 화살표"),
     "guide_child": ("⑤ 길 안내 · 어린이", "화살표 2초 · 얼굴 1초"),
     "person":      ("⑩ 사람이 안 따라옴", "노랑 깜빡 (R1)"),
