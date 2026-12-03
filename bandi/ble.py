@@ -4,18 +4,17 @@ import contextlib
 import threading
 import time
 
-from .config import SHAKE_DEV_R4, SHAKE_QUIET_SEC, SHAKE_THRESHOLD, _AIM_LABEL
+from .config import SHAKE_DEV_R4, _AIM_LABEL
 from . import light as _light
 from . import matrix as _mx
 from .hw import LOC_INTERVAL_MS, _is_real, _make_loc_listener, _scroll_connected, _set_led
 from .nav import _clear_trail, _reset_origin
 from .scenario import trigger_signal
-from .state import _broker_stop_evt, _robots_in_motion, _state_lock, log_event, rt, state
+from .state import _broker_stop_evt, _state_lock, log_event, rt, state
 
 
 def _make_shake_listener(key, who):
-    """가속도 콜백 — 감지 로봇(state['sense_robot'])이 흔들리면 지진.
-    R1은 주행·회전·충돌로도 흔들리므로 로봇이 움직이는 동안·직후는 무시. R4는 수납함에 가만히 있으므로 그대로 판단"""
+    """R4 가속도 콜백 — 수납함에 가만히 있던 R4가 흔들리면 지진"""
     def _on(data: dict):
         try:
             acc = data.get('accelerometer', {})
@@ -25,14 +24,11 @@ def _make_shake_listener(key, who):
             with _state_lock:
                 state[key]["accel"] = {"x": round(ax, 2), "y": round(ay, 2), "z": round(az, 2)}
             magnitude = (ax**2 + ay**2 + az**2) ** 0.5
-            shaken = (abs(magnitude - 1.0) >= SHAKE_DEV_R4) if who == "R4" else (magnitude > SHAKE_THRESHOLD)
-            if not shaken or not state["shake_detect"] or state.get("sense_robot") != who:
+            if abs(magnitude - 1.0) < SHAKE_DEV_R4 or not state["shake_detect"] or state.get("sense_robot") != who:
                 return
-            if who == "R1" and (_robots_in_motion() or time.time() - rt.last_motion_end < SHAKE_QUIET_SEC):
-                return   # R1 자신의 주행·회전·충돌 — 지진 아님
-            rt.last_shake_ts = time.time()          # 흔들리는 동안 계속 갱신 → 멈춘 뒤 2초 지나면 유도 시작
+            rt.last_shake_ts = time.time()
             if rt.triggered or state["phase"] in ("armed", "guiding", "handoff"):
-                return                              # 이미 대피 중 — 흔들림 시각만 갱신 (중복 신호 로그 안 남김)
+                return
             trigger_signal(f"{who}-shake({magnitude:.1f}G)", "quake")
         except Exception:
             pass
@@ -203,14 +199,10 @@ def _broker_main(sim: bool):
                 if hasattr(bolt, "set_locator_flags"):
                     bolt.set_locator_flags(False)
                 bolt.sensor_control.set_interval(LOC_INTERVAL_MS)
-                if key == "floor2":
-                    bolt.sensor_control.enable('accelerometer', 'locator')
-                    bolt.sensor_control.add_sensor_data_listener(_make_shake_listener("floor2", "R1"))
-                else:
-                    bolt.sensor_control.enable('locator')
+                bolt.sensor_control.enable('locator')
                 bolt.sensor_control.add_sensor_data_listener(_make_loc_listener(key))
                 _reset_origin(key, bolt)
-                log_event(f"📡 {_AIM_LABEL[key]} 위치 센서 스트리밍 시작" + (" + 가속도(흔들면 지진)" if key == "floor2" else ""))
+                log_event(f"📡 {_AIM_LABEL[key]} 위치 센서 스트리밍 시작")
             except Exception as e:
                 log_event(f"⚠ {_AIM_LABEL[key]} 센서 스트리밍 불가: {e} — 시간 기반으로 주행")
 

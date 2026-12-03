@@ -21,7 +21,6 @@ FLASK_PORT      = 5001
 
 FLOORPLAN_PDF   = os.path.join(ROOT, "팔달관_도면.pdf")
 
-SHAKE_THRESHOLD = 2.5          # G  — R1: 이 이상이면 흔들기 신호 (R1은 주행·충돌로도 흔들려 높게)
 SHAKE_DEV_R4    = 0.5          # G  — R4: 평소 1G에서 이만큼 벗어나면 흔들기 (수납함에 가만히 있어 민감하게, 12/02)
 
 # 정전 — R1 조도 센서 (bandi/light.py)
@@ -211,7 +210,7 @@ DISASTERS = {
     "quake": {"label": "지진", "icon": "🌍", "src": "가속도계 감지",
               "note": "흔들리는 동안 음성 안내만 — 진동이 멈추고 2초 뒤 유도 시작"},
     "black": {"label": "정전", "icon": "💡", "src": "조도 센서 감지",
-              "note": "조도 10 lux 미만 3초 지속 시 시작 — 네트워크 없이 저장 경로로 자립 유도"},
+              "note": "조도 30 lux 미만 3초 지속 시 시작 — 네트워크 없이 저장 경로로 자립 유도"},
 }
 
 EXCEPTIONS = {
@@ -264,7 +263,6 @@ VOICE_EXIT   = "비상구입니다. 밖으로 나가세요."       # ⑭
 
 EXCEPTION_SHOW_SEC = 4.0
 
-SHAKE_QUIET_SEC  = 3.0  # 주행·복귀가 끝나고 이 시간 동안은 흔들기 무시
 
 _ROBOT_KEYS = ("floor2", "rear", "floor1")
 
