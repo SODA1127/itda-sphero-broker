@@ -5,6 +5,8 @@ import time
 
 from . import matrix as _mx
 from .config import (
+    BOX_DISASTERS,
+    DEPLOY_START_TTS,
     ALARM_SEC,
     DEFAULT_SPEEDS,
     DISASTERS,
@@ -24,7 +26,7 @@ from .config import (
     _route_to_path,
 )
 from .follow import _run_r2_delayed, _run_r2_follow
-from .hw import _drive, _halt, _set_led
+from .hw import _drive, _halt, _is_real, _set_led
 from .manual import _queue_tts
 from .nav import _run_path, _trail, _trail_lock
 from .state import (
@@ -45,6 +47,10 @@ def trigger_signal(source: str = "unknown", disaster: str = None):
     with _trigger_lock:
         if rt.triggered:
             log_event(f"⚠ 중복 신호 무시 ({source})")
+            return
+        if not source.startswith("대시보드") and state["phase"] in ("armed", "guiding", "handoff"):
+            # 출동·대피자 대기·유도 중 센서가 또 감지 — 처음부터 다시 시작하지 않게 무시 (대시보드 버튼은 그대로 새로 시작)
+            log_event(f"⚠ 대피 진행 중 — 센서 신호 무시 ({source})")
             return
         rt.triggered = True
         rt.run_gen += 1
@@ -77,6 +83,9 @@ def trigger_signal(source: str = "unknown", disaster: str = None):
     _set_led(rt.bolt_r2, 255, 0, 0)
     _mx.show("floor2", f"alarm_{disaster}")
     _mx.show("rear", f"alarm_{disaster}")
+    if state["spare"]["connected"] and _is_real(rt.bolt_r4):    # R4(감지 로봇)에도 같은 경보 — '상황 해제'까지 유지
+        _set_led(rt.bolt_r4, 255, 0, 0)
+        _mx.show("spare", f"alarm_{disaster}")
     v = VOICE_FIRST[disaster][state["target"]]       # ③ 첫 안내 음성 (지진은 흔들릴 때 문구)
     _queue_tts(v[0] if isinstance(v, tuple) else v)
     t = threading.Thread(target=_run_2f_then_1f, args=(gen,), daemon=True)
@@ -115,6 +124,26 @@ def _run_2f_then_1f(gen):
         end = rt.trigger_ts + ALARM_SEC
         while live() and time.time() < end:
             time.sleep(0.05)
+        if not live():
+            return
+
+    # 수납함 출동 모드 — 정전·지진: 수납함에서 나와 배치 → 대피자 3초 머묾 확인 → "경로 안내를 시작합니다"
+    if state["box_mode"] and state["disaster"] in BOX_DISASTERS and (_active("floor2") or _active("rear")):
+        from .deploy import _deploy, _set_stage, _wait_person      # deploy → scenario 순환 import 방지
+        if not state["deploy"].get("placed"):
+            log_event("📦 수납함 출동 모드 — 수납함에서 나와 대피자를 기다림")
+            if not _deploy(gen):
+                _set_stage("")
+                if live():
+                    log_event("⚠ 수납함 출동 실패 — 대피 중단 ('상황 해제'로 복귀)")
+                return
+        else:
+            log_event("📦 이미 수납함에서 나와 있음 — 대피자 확인부터")
+        if not _wait_person(gen):
+            _set_stage("")
+            return
+        _queue_tts(DEPLOY_START_TTS)
+        _set_stage("")
         if not live():
             return
 

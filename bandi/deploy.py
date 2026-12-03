@@ -43,7 +43,12 @@ CAMERA_WARN_SEC   = 5.0             # 이만큼 카메라 감지 값이 없으�
 
 def _set_stage(stage, still=0.0):
     with _state_lock:
-        state["deploy"] = {"stage": stage, "still": round(still, 1)}
+        state["deploy"].update(stage=stage, still=round(still, 1))
+
+
+def skip_wait():
+    """대시보드 '대피자 확인 건너뛰기' — 기다리는 중이면 바로 출발"""
+    rt.deploy_skip = True
 
 
 def _r1_side_m(slot_cm, gap_cm):
@@ -246,6 +251,8 @@ def _deploy(gen):
         _org_off["rear"] = (0.0, -back)
         if not _is_real(rt.bolt_r2):
             _sim_pose["rear"][1] = -back
+    with _state_lock:
+        state["deploy"]["placed"] = True
     log_event("📦 배치 완료 — 지금 보는 방향을 0°, 지금 자리를 출발점으로 다시 잡음"
               + (f" (R2는 따라가기 기준보다 {back:.0f}cm 뒤에서 출발)" if r1_on and r2_on and abs(back) >= 1 else ""))
     return True
@@ -261,8 +268,13 @@ def _wait_person(gen):
     _set_stage("waiting")
     log_event(f"👀 대피자 기다림 — R1·R2 사이(카메라 다가옴·정지·멀어짐)에 {DEPLOY_STILL_SEC:g}초 머물면 경로 안내 시작 (R2 카메라 감지 ON)")
     t0, warned, seen = time.time(), False, False
+    rt.deploy_skip = False
     while gen == rt.run_gen:
         now = time.time()
+        if rt.deploy_skip:
+            rt.deploy_skip = False
+            log_event("⏭ 대피자 확인 건너뜀 (대시보드) → 경로 안내 시작")
+            return True
         still = person_still_secs(now)
         _set_stage("waiting", still)
         with _follow_lock:

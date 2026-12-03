@@ -32,9 +32,18 @@ function renderDeploy(d) {
     guiding:   '🔊 경로 안내 중 — "경로 안내를 시작합니다"',
   }[dp.stage];
   el.style.display = msg ? '' : 'none';
-  if (msg) el.textContent = msg;
+  if (msg) document.getElementById('deployText').textContent = msg;
+  document.getElementById('btnSkipWait').hidden = dp.stage !== 'waiting';
   document.getElementById('btnDeploy').disabled = !!dp.stage;
+  boxOn = !!d.box_mode;
+  const bb = document.getElementById('btnBox');
+  bb.textContent = boxOn
+    ? `📦 수납함 출동 모드: 켜짐 — 정전·지진 때 나와서 대피자 확인 뒤 출발 (${dp.placed ? '지금 나와 있음' : '수납함 안'})`
+    : '📦 수납함 출동 모드: 꺼짐 — 정전·지진 때 지금 자리에서 바로 출발';
 }
+let boxOn = true;
+function toggleBox() { postJSON('/api/box_mode', { on: !boxOn }); }
+function skipWait()  { postJSON('/api/deploy/skip', {}); }
 function setTarget(mode)    { postJSON('/api/target', { mode }); }
 
 // 2층 대피 경로 — ① 최단 · ② 보이드 돌아 · ③ 계단(R3)

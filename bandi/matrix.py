@@ -34,6 +34,26 @@ SHAPES = {
     "full":  ["########"] * 8,
 }
 
+# 나침반 바늘 — 에임 뒤 북쪽을 가리킴. 위(0) · 오른쪽 위 대각(1)을 그려 두고 90°씩 돌려 8방향
+_NEEDLE_UP = ["...##...", "..####..", ".######.", "...##...", "...##...", "...##...", "...##...", "...##..."]
+_NEEDLE_UR = ["...#####", "....####", ".....###", "....##.#", "...##...", "..##....", ".##.....", "##......"]
+
+
+def _rot90(shape):
+    """시계 방향 90°"""
+    return ["".join(shape[7 - c][r] for c in range(8)) for r in range(8)]
+
+
+def needle(direction):
+    """direction 0~7 (0 = 로봇 정면, 시계 방향 45°씩) 바늘 그림"""
+    base, turns = (_NEEDLE_UP, direction // 2) if direction % 2 == 0 else (_NEEDLE_UR, direction // 2)
+    for _ in range(turns % 4):
+        base = _rot90(base)
+    return base
+
+
+SHAPES["compass"] = needle(0)
+
 GREEN, GREEN_MAX = (0, 170, 0), (0, 255, 0)
 YELLOW, RED, ORANGE = (255, 170, 0), (255, 0, 0), (255, 70, 0)
 WHITE, WHITE_DIM = (255, 255, 255), (90, 90, 90)
@@ -52,6 +72,7 @@ PATTERNS = {
     "exit":        (["full"], GREEN, 1, None),               # ⑭ 1층 비상구 도착 — 초록 전체
     "estop":       (["full"], RED, 1, None),                 # ⑬ 비상 정지 — 빨강 전체
     "return":      (["arrow"], WHITE_DIM, 1, "^"),           # ⑰ 평시 복귀
+    "compass":     (["compass"], RED, 1, "N"),               # 에임 뒤 — 빨간 바늘이 북쪽 (프레임은 에임 때 방향 맞춰 다시 씀)
 }
 _ANIM_ID = {name: i for i, name in enumerate(PATTERNS)}
 
@@ -88,7 +109,7 @@ _uploaded = {}    # id(bolt) → True(애니메이션 사용) / False(글자 대
 
 
 def _bolt(key):
-    return {"floor2": rt.bolt_2f, "rear": rt.bolt_r2, "floor1": rt.bolt_1f}[key]
+    return {"floor2": rt.bolt_2f, "rear": rt.bolt_r2, "floor1": rt.bolt_1f, "spare": rt.bolt_r4}[key]
 
 
 def _compress(shape):
@@ -198,6 +219,26 @@ def invalidate(bolt):
         if bolt is not None and _bolt(key) is bolt:
             _shown.pop(key, None)
             state.setdefault("matrix", {})[key] = "text"     # 글자 직접 표시 (R2 주행·수동 조작 등)
+
+
+def show_compass(key, north_rel_deg):
+    """에임 뒤 — 북쪽(로봇 정면 기준 시계 방향 north_rel_deg°)을 가리키는 바늘을 기본 화면으로.
+    애니메이션 한 칸(compass)의 프레임만 그 방향 그림으로 다시 써서 칸을 늘리지 않음"""
+    d = int(round((north_rel_deg % 360) / 45.0)) % 8
+    bolt = _bolt(key)
+    with _lock:
+        try:
+            if bolt is not None and id(bolt) not in _uploaded:
+                prepare(bolt)
+            if bolt is not None and _uploaded.get(id(bolt)):
+                frame_idx = sum(len(f) for n, (f, _, _, _) in PATTERNS.items() if n != "compass")
+                bolt.save_compressed_frame_player64_bit_frame(frame_idx, _compress(needle(d)))
+        except Exception as e:
+            log_event(f"  [Matrix] 나침반 그림 실패: {e}")
+        _layers.setdefault(key, {"base": None, "overlay": None})["base"] = "compass"
+        _shown.pop(key, None)
+        _refresh(key)
+    return d
 
 
 def forget(bolt):

@@ -1,0 +1,73 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff}svg{display:block;font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif}</style></head><body><svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1000" viewBox="0 0 1640 1000"><defs><marker id="a1e3a5f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1e3a5f"/></marker><marker id="s1e3a5f" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1e3a5f"/></marker><marker id="a2f6fb8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2f6fb8"/></marker><marker id="s2f6fb8" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2f6fb8"/></marker><marker id="ac0392b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker><marker id="sc0392b" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c0392b"/></marker><marker id="a7d3c98" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7d3c98"/></marker><marker id="s7d3c98" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7d3c98"/></marker><marker id="a8c8c8c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8c8c8c"/></marker><marker id="s8c8c8c" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8c8c8c"/></marker><marker id="a3b6e2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b6e2a"/></marker><marker id="s3b6e2a" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b6e2a"/></marker><marker id="ab8860b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b8860b"/></marker><marker id="sb8860b" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#b8860b"/></marker></defs><rect width="1640" height="1000" fill="#fff"/><text x="820" y="52" font-size="30" fill="#1e3a5f" font-weight="700" text-anchor="middle" dominant-baseline="middle">중계기(브로커) 소프트웨어 구조 — bandi 패키지</text>
+<text x="820" y="90" font-size="17" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">Python 3.9 · Flask · spherov2 — 위 계층이 아래 계층을 가져다 씀 (순환 없음)</text>
+<rect x="40" y="130" width="1560" height="150" rx="16" fill="#f4f4f5" stroke="#8c8c8c" stroke-width="2.2"/>
+<text x="70" y="205" font-size="20" fill="#8c8c8c" font-weight="700" text-anchor="start" dominant-baseline="middle">웹 · 대시보드</text>
+<rect x="260" y="152" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="420" y="188" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">web/pages</text>
+<text x="420" y="224" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">대시보드 화면</text>
+<rect x="595" y="152" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="755" y="188" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">web/api_*</text>
+<text x="755" y="224" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">시스템·로봇·수동·카메라 API</text>
+<rect x="930" y="152" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="1090" y="188" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">web/auth</text>
+<text x="1090" y="224" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">외부 접속 보호</text>
+<rect x="1265" y="152" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="1425" y="188" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">frontend</text>
+<text x="1425" y="224" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">HTML · JS</text>
+<rect x="40" y="300" width="1560" height="150" rx="16" fill="#fff4d1" stroke="#b8860b" stroke-width="2.2"/>
+<text x="70" y="375" font-size="20" fill="#b8860b" font-weight="700" text-anchor="start" dominant-baseline="middle">시나리오 · 연결</text>
+<rect x="260" y="322" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="420" y="358" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">scenario</text>
+<text x="420" y="394" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">재난 처리 · 인수인계</text>
+<rect x="595" y="322" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="755" y="358" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">deploy</text>
+<text x="755" y="394" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">보관함 출동</text>
+<rect x="930" y="322" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="1090" y="358" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">aim</text>
+<text x="1090" y="394" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">나침반 자동 에임</text>
+<rect x="1265" y="322" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="1425" y="358" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">ble</text>
+<text x="1425" y="394" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">BLE 연결 · 스트리밍 · 지진</text>
+<rect x="40" y="470" width="1560" height="150" rx="16" fill="#fbe4e4" stroke="#c0392b" stroke-width="2.2"/>
+<text x="70" y="545" font-size="20" fill="#c0392b" font-weight="700" text-anchor="start" dominant-baseline="middle">감시 · 예외</text>
+<rect x="260" y="492" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="420" y="528" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">light</text>
+<text x="420" y="564" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">조도 → 정전</text>
+<rect x="595" y="492" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="755" y="528" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">spare</text>
+<text x="755" y="564" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">하트비트 → R4 투입</text>
+<rect x="930" y="492" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="1090" y="528" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">r4</text>
+<text x="1090" y="564" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">시각장애인 휴대 R4</text>
+<rect x="1265" y="492" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="1425" y="528" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">camera</text>
+<text x="1425" y="564" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">넘어짐 · 시야 이탈</text>
+<rect x="40" y="640" width="1560" height="150" rx="16" fill="#eef3fa" stroke="#1e3a5f" stroke-width="2.2"/>
+<text x="70" y="715" font-size="20" fill="#1e3a5f" font-weight="700" text-anchor="start" dominant-baseline="middle">주행</text>
+<rect x="260" y="662" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="420" y="698" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">follow</text>
+<text x="420" y="734" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">R2 발자국 추종 · 모서리</text>
+<rect x="595" y="662" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="755" y="698" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">manual</text>
+<text x="755" y="734" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">수동 조작 · TTS 큐</text>
+<rect x="930" y="662" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="1090" y="698" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">nav</text>
+<text x="1090" y="734" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">위치 기반 주행 · 평시 복귀</text>
+<rect x="1265" y="662" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="1425" y="698" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">matrix</text>
+<text x="1425" y="734" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">매트릭스 그림</text>
+<rect x="40" y="810" width="1560" height="150" rx="16" fill="#e6f1df" stroke="#3b6e2a" stroke-width="2.2"/>
+<text x="70" y="885" font-size="20" fill="#3b6e2a" font-weight="700" text-anchor="start" dominant-baseline="middle">기반</text>
+<rect x="260" y="832" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="420" y="868" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">hw</text>
+<text x="420" y="904" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">LED · 주행 명령 · 위치 변환</text>
+<rect x="595" y="832" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="755" y="868" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">state</text>
+<text x="755" y="904" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">공유 상태 · 로그 · 설정 저장</text>
+<rect x="930" y="832" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="1090" y="868" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">config</text>
+<text x="1090" y="904" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">경로 · 모드 · 재난 · 예외 정의</text>
+<rect x="1265" y="832" width="320" height="106" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="1.8"/>
+<text x="1425" y="868" font-size="19" fill="#1f2937" font-weight="700" text-anchor="middle" dominant-baseline="middle">app</text>
+<text x="1425" y="904" font-size="15" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">진입점 · 스레드 시작</text>
+<text x="820" y="980" font-size="16" fill="#6b7280" font-weight="400" text-anchor="middle" dominant-baseline="middle">BOLT 4대는 hw → spherov2 → BLE로, 스마트폰은 web/api_camera(HTTP)로 연결된다</text></svg></body></html>

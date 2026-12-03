@@ -33,10 +33,11 @@ function connectSphero() {
   const n2f = document.getElementById('inp2f').value.trim();
   const n1f = document.getElementById('inp1f').value.trim();
   const nR2 = document.getElementById('inpR2').value.trim();
+  const nR4 = document.getElementById('inpR4').value.trim();
   const hint = document.getElementById('connectHint');
   const btn  = document.getElementById('btnConnect');
 
-  if (!n2f && !n1f && !nR2) {
+  if (!n2f && !n1f && !nR2 && !nR4) {
     hint.textContent = '⚠ 연결할 볼트를 최소 하나 고르세요.';
     hint.style.color = 'var(--red)';
     return;
@@ -49,7 +50,7 @@ function connectSphero() {
   fetch('/api/connect', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name_2f: n2f, name_1f: n1f, name_r2: nR2 })
+    body: JSON.stringify({ name_2f: n2f, name_1f: n1f, name_r2: nR2, name_r4: nR4 })
   })
   .then(r => r.json())
   .then(d => {

@@ -127,12 +127,25 @@ def _sim_advance(key):
         p[1] += dy * v * (now - p[4])
     p[4] = now
 
+_drive_fail = {}    # key → 마지막으로 명령 실패를 기록한 시각 (로그 반복 방지)
+
+
+def _note_drive_fail(key, e):
+    now = time.time()
+    if now - _drive_fail.get(key, 0) > 5:
+        _drive_fail[key] = now
+        log_event(f"⚠ {key} 주행 명령 실패 (BLE 응답 없음) — 다음 주기에 다시 보냄: {e!r}")
+
+
 def _drive(key, bolt, heading, speed):
     if not _is_real(bolt):
         _sim_advance(key)
         _sim_pose[key][2], _sim_pose[key][3] = heading % 360, speed
     if bolt is not None:
-        bolt.drive_control.roll_start(int(heading) % 360, int(speed))
+        try:
+            bolt.drive_control.roll_start(int(heading) % 360, int(speed))
+        except Exception as e:   # 명령 하나의 응답이 안 와도(BLE 순간 끊김) 주행 스레드가 죽지 않게
+            _note_drive_fail(key, e)
 
 def _drive_reverse(key, bolt, heading, speed):
     """앞을 heading으로 둔 채 뒤로 — spherov2 roll_start(음수)는 180°를 더해 돌아선 뒤 원래 앞쪽으로 가 버림"""
@@ -141,7 +154,10 @@ def _drive_reverse(key, bolt, heading, speed):
         _sim_pose[key][2], _sim_pose[key][3] = heading % 360, -speed
     if _is_real(bolt):
         from spherov2.commands.drive import DriveFlags
-        bolt.drive_with_heading(int(speed), int(heading) % 360, DriveFlags.BACKWARD)
+        try:
+            bolt.drive_with_heading(int(speed), int(heading) % 360, DriveFlags.BACKWARD)
+        except Exception as e:
+            _note_drive_fail(key, e)
 
 def _halt(key, bolt, heading):
     if not _is_real(bolt):

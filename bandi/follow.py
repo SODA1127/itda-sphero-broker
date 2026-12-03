@@ -41,7 +41,7 @@ FOLLOW_DEADBAND_CM  = 4.0    # 경로선에서 이 안쪽으로 벗어난 건 �
 FOLLOW_TOL_CM       = 4.0    # 목표 간격까지 이만큼 남으면 멈춤
 FOLLOW_CORNER_REACH_CM = 5.0    # 모서리에서 멈춘 뒤 이보다 많이 남았으면 마저 전진하고 돎
 FOLLOW_CORNER_REACH_SEC = 4.0   # 마저 전진 제한 시간
-FOLLOW_CORNER_SETTLE_MIN = 1.0  # 모서리 정지 후 꺾기 전 정지에 더해 최소 이만큼 더 멈춤 — 트롤리 밀림이 끝난 뒤 돌게
+FOLLOW_CORNER_SETTLE_MIN = 0.5  # (12/01 1.0 → 0.5: 최단 경로에서 R2가 R1을 못 따라감) 모서리 정지 후 꺾기 전 정지에 더해 최소 이만큼 더 멈춤 — 트롤리 밀림이 끝난 뒤 돌게
 FOLLOW_CORNER_SETTLE_MAX = 3.0  # 아직 밀리고 있어도 이만큼 넘으면 진행
 FOLLOW_CORNER_STILL_CM  = 1.0   # 0.4초 동안 이보다 덜 움직이면 밀림이 끝난 것으로 봄
 FOLLOW_CORNER_AFTER_SEC = 0.8   # 제자리 회전 뒤 트롤리 흔들림이 멎을 때까지 기다림
@@ -309,7 +309,10 @@ def _run_r2_follow(gen, fallback_path=None):
             _enter_manual(f"R2 {FOLLOW_STALL_SEC:g}초 동안 못 나감 (남은 {remaining:.0f}cm)", auto=True)
             break
         # 모서리: R1처럼 앞에서 감속 → 멈춤 → 제자리에서 돌고 출발 (트롤리 관성으로 지나치지 않게)
-        corner = _crumb_corner(crumbs, max(r2_s, corner_done_s + 20), r2_s + 40)
+        # 앞쪽 모서리 찾기 — 학습한 정지 거리(멈춘 뒤 미끄러짐)보다 30cm 더 앞까지 봐야 제때 멈춤
+        # (12/01: 40cm만 봐서 정지 거리 55cm일 때 모서리 6cm 앞에서야 알아채 지나침)
+        look = max(40.0, _uturn_learned["corner_slide"] + 30.0)
+        corner = _crumb_corner(crumbs, max(r2_s, corner_done_s + 20), r2_s + look)
         if corner is not None and corner[0] > target_s:
             corner = None                       # 목표 지점 너머 모서리 — 지금은 상관없음
         if corner is not None:

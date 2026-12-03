@@ -78,6 +78,25 @@ def api_deploy_test():
     threading.Thread(target=run_deploy_test, args=(gen,), daemon=True).start()
     return jsonify({"ok": True, "robots": names, "still_sec": DEPLOY_STILL_SEC, "then_test": DEPLOY_THEN_TEST})
 
+@bp.route("/api/box_mode", methods=["POST"])
+def api_box_mode():
+    """수납함 출동 모드 켜기/끄기 {on} — 켜면 정전·지진 때 수납함에서 나와 대피자 확인 뒤 출발"""
+    on = bool((flask_request.get_json(silent=True) or {}).get("on"))
+    with _state_lock:
+        state["box_mode"] = on
+    _save_settings()
+    log_event(f"📦 수납함 출동 모드 {'켬 — 정전·지진 때 수납함에서 나와 대피자 확인 뒤 출발' if on else '끔 — 지금 자리에서 바로 출발'}")
+    return jsonify({"ok": True, "on": on})
+
+@bp.route("/api/deploy/skip", methods=["POST"])
+def api_deploy_skip():
+    """대피자 확인 건너뛰기 — 기다리는 중이면 바로 경로 안내 시작"""
+    from ..deploy import skip_wait
+    if state["deploy"].get("stage") != "waiting":
+        return jsonify({"ok": False, "error": "대피자를 기다리는 중이 아님"}), 409
+    skip_wait()
+    return jsonify({"ok": True})
+
 @bp.route("/api/follow/calibrate", methods=["POST"])
 def api_follow_calibrate():
     """R2 방향 맞추기: R2가 지금 보는 방향을 heading 0°로 (R1과 같은 방향을 보게 둔 뒤 누른다)"""
@@ -127,6 +146,8 @@ def api_aim():
             offset = _aim_heading[key]
             _aim_heading[key] = 0
             _reset_origin(key, bolt)
+            with _state_lock:
+                state["deploy"]["placed"] = False      # 에임 = 수납함에 다시 넣고 맞춤 → 다음 정전·지진은 출동부터
             _set_led(bolt, 0, 255, 0)
             _idle_later(key)                 # ⓪ 완료 표시 잠깐 → 평소 대기(꺼짐)
             if state["aim"][key]["status"] == "done" and offset:

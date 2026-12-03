@@ -25,7 +25,10 @@ from ..config import (
     ROUTE_2F_M,
     ROUTES_2F,
     SHAKE_THRESHOLD,
+    SHAKE_DEV_R4,
     SPHERO_NAMES,
+    BLACKOUT_LUX,
+    BLACKOUT_SEC,
     SPEED_REF,
     TARGET_MODES,
 )
@@ -48,13 +51,14 @@ def _frontend_config():
     return {
         "PATH_2F": steps(EVAC_PATH_2F), "PATH_1F": steps(EVAC_PATH_1F), "PATH_R2": steps(EVAC_PATH_R2),
         "TARGET_MODES": TARGET_MODES, "DISASTERS": DISASTERS, "EXCEPTIONS": EXCEPTIONS,
-        "SHAKE_THRESHOLD": SHAKE_THRESHOLD, "SPEED_REF": SPEED_REF, "DEFAULT_SPEEDS": DEFAULT_SPEEDS,
+        "SHAKE_THRESHOLD": SHAKE_THRESHOLD, "SHAKE_DEV_R4": SHAKE_DEV_R4, "SPEED_REF": SPEED_REF, "DEFAULT_SPEEDS": DEFAULT_SPEEDS,
         "DEFAULT_R2_DELAY_SEC": DEFAULT_R2_DELAY_SEC, "DEFAULT_TURN_PAUSE_SEC": DEFAULT_TURN_PAUSE_SEC,
         "DEFAULT_R2_DIST_PCT": DEFAULT_R2_DIST_PCT, "FOLLOW_GAP_M": FOLLOW_GAP_M,
         "DEFAULT_DEPLOY_SLOT_CM": DEFAULT_DEPLOY_SLOT_CM,
         "ROUTE_2F_LEN_M": [m for _, m in ROUTE_2F_M], "ROUTE_1F_LEN_M": [m for _, m in ROUTE_1F_M],
         "MATRIX_PATTERNS": _mx.catalog(),
         "SPHERO_NAMES": SPHERO_NAMES,
+        "BLACKOUT_LUX": BLACKOUT_LUX, "BLACKOUT_SEC": BLACKOUT_SEC,
         "ROUTES_2F": {k: {"label": v["label"], "end": v["end"],
                           "legs": [{"heading": h, "meters": m} for h, m in v["route"]]}
                       for k, v in ROUTES_2F.items()},

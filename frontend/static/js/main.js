@@ -18,9 +18,16 @@ function update() {
       document.getElementById('conn2f').textContent = c2 ? '연결됨' : '연결 안됨';
       document.getElementById('bat2f').style.width  = d.floor2.battery + '%';
       document.getElementById('bat2fTxt').textContent = `배터리 ${d.floor2.battery}%`;
-      document.getElementById('ax').textContent = (d.floor2.accel?.x ?? 0).toFixed(2);
-      document.getElementById('ay').textContent = (d.floor2.accel?.y ?? 0).toFixed(2);
-      document.getElementById('az').textContent = (d.floor2.accel?.z ?? 0).toFixed(2);
+      // 정전·지진 감지 로봇(R4가 연결되면 R4, 아니면 R1)의 가속도·조도를 보여 줌
+      const who = d.sense_robot || 'R1';
+      const acc = (who === 'R4' ? d.spare?.accel : d.floor2.accel) || {};
+      document.getElementById('ax').textContent = (acc.x ?? 0).toFixed(2);
+      document.getElementById('ay').textContent = (acc.y ?? 0).toFixed(2);
+      document.getElementById('az').textContent = (acc.z ?? 0).toFixed(2);
+      document.getElementById('accWho').textContent = who;
+      document.getElementById('shakeThr').textContent = who === 'R4'
+        ? `1G ± ${BANDI.SHAKE_DEV_R4}G` : `${BANDI.SHAKE_THRESHOLD}G`;
+      document.getElementById('senseWho').textContent = who;
 
       const pill = document.getElementById('signalPill');
       if (d.floor2.signal) {
@@ -90,6 +97,15 @@ function update() {
       const sb = document.getElementById('btnShake');
       sb.textContent = shakeOn ? '🌍 흔들기 지진 감지: 켜짐' : '🌍 흔들기 지진 감지: 꺼짐 (테스트용)';
       sb.style.color = shakeOn ? '' : 'var(--yel)';
+      lightOn = !!d.light_detect;
+      const lb = document.getElementById('btnLight');
+      lb.textContent = lightOn ? '💡 정전 감지: 켜짐' : '💡 정전 감지: 꺼짐 (테스트용)';
+      lb.style.color = lightOn ? '' : 'var(--yel)';
+      const lux = d.lux;
+      const lv = document.getElementById('luxVal');
+      lv.textContent = lux == null ? '—' : Math.round(lux);
+      lv.style.color = lux != null && lux < BANDI.BLACKOUT_LUX ? 'var(--red)' : '';
+      document.getElementById('simLuxBox').hidden = !d.sim_mode;
 
       // counter
       document.getElementById('triggerCount').textContent = d.trigger_count;
@@ -98,12 +114,15 @@ function update() {
       const inp2f = document.getElementById('inp2f');
       const inp1f = document.getElementById('inp1f');
       const inpR2 = document.getElementById('inpR2');
+      const inpR4 = document.getElementById('inpR4');
       if (!inp2f.dataset.touched) setSpheroName(inp2f, d.names?.floor2);
       if (!inp1f.dataset.touched) setSpheroName(inp1f, d.names?.floor1);
       if (!inpR2.dataset.touched) setSpheroName(inpR2, d.names?.rear);
+      if (!inpR4.dataset.touched) setSpheroName(inpR4, d.names?.spare);
       inp2f.className = d.floor2.connected ? 'ok' : '';
       inp1f.className = d.floor1.connected ? 'ok' : '';
       inpR2.className = d.rear.connected ? 'ok' : '';
+      inpR4.className = d.spare && d.spare.connected ? 'ok' : '';
 
       // 연결 중 → 버튼 비활성
       const btn = document.getElementById('btnConnect');
@@ -127,7 +146,7 @@ function setSpheroName(sel, name) {
   if (name && ![...sel.options].some(o => o.value === name)) sel.add(new Option(name, name));   // 목록에 없는 저장값도 유지
   sel.value = name;
 }
-['inp2f','inp1f','inpR2'].forEach(id => {
+['inp2f','inp1f','inpR2','inpR4'].forEach(id => {
   const sel = document.getElementById(id);
   sel.add(new Option('— 연결 안 함 —', ''));
   (BANDI.SPHERO_NAMES || []).forEach(n => sel.add(new Option(n, n)));
@@ -137,3 +156,7 @@ function setSpheroName(sel, name) {
 // R1 흔들기 지진 감지 — 테스트 중에는 꺼 두면 로봇을 손으로 옮겨도 지진이 발동하지 않음
 let shakeOn = true;
 function toggleShake() { postJSON('/api/shake', { on: !shakeOn }); }
+// R1 조도 정전 감지 — 테스트 중 불을 끄거나 로봇을 가릴 때는 끔
+let lightOn = true;
+function toggleLight() { postJSON('/api/light', { on: !lightOn }); }
+function setSimLux(lux) { postJSON('/api/light', { sim_lux: lux }); }

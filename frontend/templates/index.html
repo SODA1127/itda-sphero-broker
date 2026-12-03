@@ -46,9 +46,11 @@
         <button class="dz dz-clear dz-estop" id="dzestop" onclick="sendEstop()">🛑 비상 정지 — 모든 로봇 그 자리 정지 (복귀 안 함)</button>
         <button class="dz dz-clear dz-test" onclick="testRoute()">🧪 테스트 경로 — ㄱ자 (직진 2m → 좌회전 1.5m)</button>
         <button class="dz dz-clear dz-test" id="btnDeploy" onclick="deployTest()">📦 수납함 출동 — 나와서 R1 앞·R2 뒤 배치 (이어서 재난 트리거)</button>
+        <button class="dz dz-clear dz-test" id="btnBox" onclick="toggleBox()">📦 수납함 출동 모드 —</button>
       </div>
       <div class="note" id="triggerNote"></div>
-      <div class="note" id="deployNote" style="display:none;"></div>
+      <div class="note" id="deployNote" style="display:none;"><span id="deployText"></span>
+        <button class="btn btn-connect" id="btnSkipWait" onclick="skipWait()" style="margin-left:8px;padding:3px 10px;font-size:12px;" hidden>⏭ 대피자 확인 건너뛰기</button></div>
     </div>
     <!-- 안내 대상 모드 -->
     <div class="card">
@@ -164,8 +166,13 @@
       <div class="accel-box"><div class="axis">Y</div><div class="val" id="ay">0.00</div></div>
       <div class="accel-box"><div class="axis">Z</div><div class="val" id="az">0.00</div></div>
     </div>
-    <div class="sub-label" style="margin-top:6px;">가속도계 (G) — 흔들기 임계: {{ cfg.SHAKE_THRESHOLD }}G
+    <div class="sub-label" style="margin-top:6px;"><span id="accWho">R1</span> 가속도계 (G) — 흔들기 임계: <span id="shakeThr">{{ cfg.SHAKE_THRESHOLD }}G</span>
       <button class="btn btn-reset" id="btnShake" onclick="toggleShake()" style="margin-left:8px;padding:2px 9px;font-size:11px;">🌍 흔들기 감지 —</button></div>
+    <div class="sub-label" style="margin-top:6px;"><span id="senseWho">R1</span> 조도 <b id="luxVal">—</b> lux — {{ cfg.BLACKOUT_LUX|int }} lux 미만 {{ cfg.BLACKOUT_SEC|int }}초면 정전
+      <button class="btn btn-reset" id="btnLight" onclick="toggleLight()" style="margin-left:8px;padding:2px 9px;font-size:11px;">💡 정전 감지 —</button>
+      <span id="simLuxBox" hidden style="margin-left:6px;">시뮬 조도
+        <button class="btn btn-reset" onclick="setSimLux(3)" style="padding:2px 7px;font-size:11px;">끄기 (3 lux)</button>
+        <button class="btn btn-reset" onclick="setSimLux(300)" style="padding:2px 7px;font-size:11px;">켜기 (300 lux)</button></span></div>
 
     <div class="path-steps" id="pathSteps2f"></div>
     <div class="progress-bar"><div class="progress-inner" id="pathProgress2f" style="width:0%"></div></div>
@@ -211,6 +218,10 @@
       <div class="field">
         <label>2층 후방 Sphero 이름 (R2 트롤리)</label>
         <select id="inpR2"></select>
+      </div>
+      <div class="field">
+        <label>R4 Sphero 이름 (정전·지진 감지 · 수납함)</label>
+        <select id="inpR4"></select>
       </div>
     </div>
     <div class="btn-row">

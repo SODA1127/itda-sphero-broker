@@ -24,6 +24,7 @@ from .config import (
     SPHERO_1F_NAME,
     SPHERO_2F_NAME,
     SPHERO_R2_NAME,
+    SPHERO_R4_NAME,
     _load_aim_trim,
     _load_route,
     _load_setting,
@@ -36,6 +37,8 @@ class _Runtime:
     bolt_2f = None          # 연결된 BOLT (없으면 None)
     bolt_1f = None
     bolt_r2 = None
+    deploy_skip = False     # 대시보드 '대피자 확인 건너뛰기'
+    bolt_r4 = None          # R4 — 수납함에 두고 정전(조도)·지진(흔들림)을 감지 (주행 안 함)
     triggered = False       # 재난 신호 처리 중
     trigger_ts = 0.0
     run_gen = 0             # 트리거·리셋마다 증가 — 이전 세대 주행 스레드는 스스로 멈춘다
@@ -70,7 +73,8 @@ state = {
     "latency": None,            # 트리거 → 선두 출발 (초)
     "log": [],
     "sim_mode": False,
-    "names": {"floor2": SPHERO_2F_NAME, "floor1": SPHERO_1F_NAME, "rear": SPHERO_R2_NAME},
+    "names": {"floor2": SPHERO_2F_NAME, "floor1": SPHERO_1F_NAME, "rear": SPHERO_R2_NAME,
+              "spare": SPHERO_R4_NAME},
     "connecting": False,
     "speeds": _load_speeds(),
     "r2_delay": _load_setting("r2_delay", DEFAULT_R2_DELAY_SEC, 0, 30),
@@ -80,9 +84,17 @@ state = {
     "follow_gap": _load_setting("follow_gap", FOLLOW_GAP_M, GAP_MIN_M, GAP_MAX_M),
     "deploy_slot": _load_setting("deploy_slot", DEFAULT_DEPLOY_SLOT_CM, 10, 150),   # 수납함 R1–R2 칸 간격 cm
     # 수납함 출동 진행: stage "" | deploying | waiting | guiding, still = 대피자가 멈춰 있는 초
-    "deploy": {"stage": "", "still": 0.0},
+    "deploy": {"stage": "", "still": 0.0, "placed": False},   # placed: 수납함에서 나와 배치된 상태
+    # 수납함 출동 모드 — 정전·지진이면 수납함에서 나와 대피자 3초 머묾 확인 뒤 출발 (끄면 지금 자리에서 바로 출발)
+    "box_mode": _load_setting("box_mode", 1, 0, 1) >= 0.5,
     # R1을 흔들면 지진 — 테스트 중 로봇을 손으로 옮기면 오발동하므로 끌 수 있게
     "shake_detect": _load_setting("shake_detect", 1, 0, 1) >= 0.5,
+    # R1 조도로 정전 감지 — 테스트 중 로봇을 가리거나 불을 끄면 오발동하므로 끌 수 있게
+    "light_detect": _load_setting("light_detect", 1, 0, 1) >= 0.5,
+    "lux": None,                # 감지 로봇 조도 (lux) — 마지막으로 읽은 값
+    "sim_lux": 300.0,           # 시뮬레이션 조도 — 대시보드에서 바꿔 정전 흉내
+    "spare": {"connected": False, "battery": 0, "accel": {"x": 0.0, "y": 0.0, "z": 0.0}},   # R4 (감지 로봇)
+    "sense_robot": "R1",        # 정전·지진을 감지하는 로봇 — R4가 연결되면 R4
     # 앱이 보낸 셀피 카메라 정면 방위 (자북 기준 시계 방향 도). quality: 1 = 폰 세움, 0 = 눕힘
     "phone": {"azimuth": None, "quality": 0.0, "accuracy": None, "ts": 0.0},
     # 나침반 자동 에임 진행 상태 (로봇별)
@@ -163,6 +175,8 @@ def _save_settings():
                 "route": state["route"],
                 "deploy_slot": state["deploy_slot"],
                 "shake_detect": int(state["shake_detect"]),
+                "light_detect": int(state["light_detect"]),
+                "box_mode": int(state["box_mode"]),
                 "uturn_side": _uturn_learned["side"], "uturn_along": _uturn_learned["along"],
                 "corner_slide": _uturn_learned["corner_slide"],
                 "coast_floor2": _uturn_learned["coast_floor2"], "coast_floor1": _uturn_learned["coast_floor1"]}

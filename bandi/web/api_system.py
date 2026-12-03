@@ -22,7 +22,7 @@ from ..config import (
     _path_json,
 )
 from .. import matrix as _mx
-from ..hw import _bolt_of, _halt, _idle, _pos, _set_led
+from ..hw import _bolt_of, _halt, _idle, _is_real, _pos, _set_led
 from ..manual import _tts, manual_speed
 from ..nav import _return_home
 from ..scenario import trigger_signal
@@ -51,6 +51,9 @@ def api_status():
             "floor2":        state["floor2"],
             "floor1":        state["floor1"],
             "rear":          state["rear"],
+            "spare":         state["spare"],
+            "sense_robot":   state.get("sense_robot", "R1"),
+            "box_mode":      state["box_mode"],
             "trigger_count": state["trigger_count"],
             "phase":         state["phase"],
             "disaster":      state["disaster"],
@@ -66,6 +69,9 @@ def api_status():
             "server_ip":     _lan_ip(),
             "app_url":       f"http://{_lan_ip()}:{rt.port}",
             "shake_detect":  state["shake_detect"],
+            "light_detect":  state["light_detect"],
+            "lux":           state["lux"],
+            "sim_lux":       state["sim_lux"] if state["sim_mode"] else None,
             "phone":         {**state["phone"],
                               "age": round(time.time() - state["phone"]["ts"], 1) if state["phone"]["ts"] else None},
             "aim":           state["aim"],
@@ -96,7 +102,8 @@ def api_connect():
     name_2f = (data.get("name_2f") or "").strip()
     name_1f = (data.get("name_1f") or "").strip()
     name_r2 = (data.get("name_r2") or "").strip()
-    if not name_2f and not name_1f and not name_r2:
+    name_r4 = (data.get("name_r4") or "").strip()
+    if not name_2f and not name_1f and not name_r2 and not name_r4:
         return jsonify({"ok": False, "error": "이름을 최소 하나 입력하세요"}), 400
 
     with _state_lock:
@@ -105,9 +112,12 @@ def api_connect():
         state["names"]["floor2"] = name_2f   # 비워도 클리어
         state["names"]["floor1"] = name_1f   # 비워도 클리어
         state["names"]["rear"]   = name_r2   # 비워도 클리어
+        state["names"]["spare"]  = name_r4   # 비워도 클리어
         state["floor2"]["connected"] = False
         state["floor1"]["connected"] = False
         state["rear"]["connected"]   = False
+        state["spare"]["connected"]  = False
+        state["deploy"]["placed"] = False      # 새로 연결 = 수납함에서 시작
         state["connecting"] = True
 
     rt.bolt_2f = None
@@ -203,6 +213,9 @@ def api_reset():
         rt.triggered = False
     for k in _ROBOT_KEYS:                    # ⓪ 평소 대기 — LED·매트릭스 끔
         _idle(k)
+    if _is_real(rt.bolt_r4):                 # R4(감지 로봇) — 경보 화면 끄고 흐린 파랑(감지 대기)으로
+        _mx.off("spare")
+        _set_led(rt.bolt_r4, 0, 0, 60)
     log_event("🔄 수동 리셋")
     return jsonify({"ok": True})
 
@@ -308,6 +321,29 @@ def api_shake():
         state["shake_detect"] = on
     _save_settings()
     log_event(f"🌍 R1 흔들기 지진 감지 {'켬' if on else '끔 — 테스트 중 로봇을 옮겨도 지진으로 보지 않음'}")
+    return jsonify({"ok": True, "on": on})
+
+
+@bp.route("/api/light", methods=["POST"])
+def api_light():
+    """R1 조도 정전 감지 켜기/끄기 {on}, 시뮬레이션이면 가짜 조도 {sim_lux}"""
+    data = flask_request.get_json(silent=True) or {}
+    if "sim_lux" in data:
+        if not state["sim_mode"]:
+            return jsonify({"ok": False, "error": "시뮬레이션 모드에서만"}), 400
+        try:
+            lux = max(0.0, float(data["sim_lux"]))
+        except (TypeError, ValueError):
+            return jsonify({"ok": False, "error": "조도가 숫자가 아님"}), 400
+        with _state_lock:
+            state["sim_lux"] = lux
+        log_event(f"💡 (시뮬레이션) R1 조도 {lux:g} lux")
+        return jsonify({"ok": True, "sim_lux": lux})
+    on = bool(data.get("on"))
+    with _state_lock:
+        state["light_detect"] = on
+    _save_settings()
+    log_event(f"💡 R1 조도 정전 감지 {'켬' if on else '끔 — 테스트 중 불을 끄거나 로봇을 가려도 정전으로 보지 않음'}")
     return jsonify({"ok": True, "on": on})
 
 

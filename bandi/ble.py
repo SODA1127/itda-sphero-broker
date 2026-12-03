@@ -1,10 +1,11 @@
-"""BLE 연결 — Sphero 연결·센서 스트리밍·하트비트, R1 흔들기(지진) 감지"""
+"""BLE 연결 — Sphero 연결·센서 스트리밍·하트비트, 감지 로봇(R4, 없으면 R1)의 흔들기(지진)·조도(정전) 감지"""
 
 import contextlib
 import threading
 import time
 
-from .config import SHAKE_QUIET_SEC, SHAKE_THRESHOLD, _AIM_LABEL
+from .config import SHAKE_DEV_R4, SHAKE_QUIET_SEC, SHAKE_THRESHOLD, _AIM_LABEL
+from . import light as _light
 from . import matrix as _mx
 from .hw import LOC_INTERVAL_MS, _is_real, _make_loc_listener, _scroll_connected, _set_led
 from .nav import _clear_trail, _reset_origin
@@ -12,26 +13,30 @@ from .scenario import trigger_signal
 from .state import _broker_stop_evt, _robots_in_motion, _state_lock, log_event, rt, state
 
 
-def _on_2f_sensor(data: dict):
-    """sensor_control 콜백 — data = {'accelerometer': {'x':..,'y':..,'z':..}}"""
-    try:
-        acc = data.get('accelerometer', {})
-        ax = float(acc.get('x', 0) or 0)
-        ay = float(acc.get('y', 0) or 0)
-        az = float(acc.get('z', 0) or 0)
-
-        with _state_lock:
-            state["floor2"]["accel"] = {
-                "x": round(ax, 2), "y": round(ay, 2), "z": round(az, 2)}
-
-        magnitude = (ax**2 + ay**2 + az**2) ** 0.5
-        if magnitude > SHAKE_THRESHOLD and state["shake_detect"]:
-            if _robots_in_motion() or time.time() - rt.last_motion_end < SHAKE_QUIET_SEC:
-                return   # 로봇 자신의 주행·회전·충돌 — 지진 아님
-            rt.last_shake_ts = time.time()
-            trigger_signal(f"2F-shake({magnitude:.1f}G)", "quake")
-    except Exception:
-        pass
+def _make_shake_listener(key, who):
+    """가속도 콜백 — 감지 로봇(state['sense_robot'])이 흔들리면 지진.
+    R1은 주행·회전·충돌로도 흔들리므로 로봇이 움직이는 동안·직후는 무시. R4는 수납함에 가만히 있으므로 그대로 판단"""
+    def _on(data: dict):
+        try:
+            acc = data.get('accelerometer', {})
+            ax = float(acc.get('x', 0) or 0)
+            ay = float(acc.get('y', 0) or 0)
+            az = float(acc.get('z', 0) or 0)
+            with _state_lock:
+                state[key]["accel"] = {"x": round(ax, 2), "y": round(ay, 2), "z": round(az, 2)}
+            magnitude = (ax**2 + ay**2 + az**2) ** 0.5
+            shaken = (abs(magnitude - 1.0) >= SHAKE_DEV_R4) if who == "R4" else (magnitude > SHAKE_THRESHOLD)
+            if not shaken or not state["shake_detect"] or state.get("sense_robot") != who:
+                return
+            if who == "R1" and (_robots_in_motion() or time.time() - rt.last_motion_end < SHAKE_QUIET_SEC):
+                return   # R1 자신의 주행·회전·충돌 — 지진 아님
+            rt.last_shake_ts = time.time()          # 흔들리는 동안 계속 갱신 → 멈춘 뒤 2초 지나면 유도 시작
+            if rt.triggered or state["phase"] in ("armed", "guiding", "handoff"):
+                return                              # 이미 대피 중 — 흔들림 시각만 갱신 (중복 신호 로그 안 남김)
+            trigger_signal(f"{who}-shake({magnitude:.1f}G)", "quake")
+        except Exception:
+            pass
+    return _on
 
 CONNECT_TRIES = 3      # 스캔 뒤 실제 BLE 접속 재시도 횟수
 
@@ -81,6 +86,7 @@ def _broker_main(sim: bool):
         rt.bolt_2f = _Dummy()
         rt.bolt_1f = _Dummy()
         rt.bolt_r2 = _Dummy()
+        _light.start(None, threading.Event(), sim=True)     # 대시보드 가짜 조도로 정전 판단
         # SIM 모드: 실제 BLE 연결 아님 → connected는 False 유지
         while True:
             time.sleep(30)
@@ -90,24 +96,30 @@ def _broker_main(sim: bool):
         name_2f = state["names"]["floor2"]
         name_1f = state["names"]["floor1"]
         name_r2 = state["names"]["rear"]
+        name_r4 = state["names"].get("spare", "")
 
     if name_r2 and name_r2 in (name_2f, name_1f):
         log_event(f"⚠ R2 이름({name_r2})이 다른 슬롯과 같음 — R2 연결 스킵")
         name_r2 = ""
+    if name_r4 and name_r4 in (name_2f, name_1f, name_r2):
+        log_event(f"⚠ R4 이름({name_r4})이 다른 슬롯과 같음 — R4 연결 스킵")
+        name_r4 = ""
 
     toy_2f = _connect_sphero(name_2f, "2층(R1)") if name_2f else None
     toy_1f = _connect_sphero(name_1f, "1층(R3)") if name_1f else None
     toy_r2 = _connect_sphero(name_r2, "2층 후방(R2)") if name_r2 else None
+    toy_r4 = _connect_sphero(name_r4, "R4(감지)") if name_r4 else None
 
     with _state_lock:
         state["floor2"]["connected"] = bool(toy_2f)
         state["floor1"]["connected"] = bool(toy_1f)
         state["rear"]["connected"]   = bool(toy_r2)
+        state["spare"]["connected"]  = bool(toy_r4)
         state["connecting"] = False
         state["aim"] = {k: {"status": "", "msg": ""} for k in ("floor2", "rear", "floor1")}
     _clear_trail()
 
-    connected = [f for f, t in [("2F", toy_2f), ("1F", toy_1f), ("R2", toy_r2)] if t]
+    connected = [f for f, t in [("2F", toy_2f), ("1F", toy_1f), ("R2", toy_r2), ("R4", toy_r4)] if t]
     skipped   = [f for f, n in [("2F", name_2f), ("1F", name_1f), ("R2", name_r2)] if not n]
     if skipped:
         log_event(f"ℹ️  {', '.join(skipped)} 이름 없음 — 스킵")
@@ -165,7 +177,8 @@ def _broker_main(sim: bool):
         b2 = _enter(stack, toy_2f, "floor2", "2층(R1)")
         b1 = _enter(stack, toy_1f, "floor1", "1층(R3)")
         br = _enter(stack, toy_r2, "rear", "2층 후방(R2)")
-        rt.bolt_2f, rt.bolt_1f, rt.bolt_r2 = b2, b1, br
+        b4 = _enter(stack, toy_r4, "spare", "R4(감지)")
+        rt.bolt_2f, rt.bolt_1f, rt.bolt_r2, rt.bolt_r4 = b2, b1, br, b4
 
         # wake → 매트릭스 그림 저장 → 초기 LED: 녹색 + 매트릭스 "Floor N" 스크롤 → 잠시 뒤 끔(⓪ 평소 대기)
         for bolt, floor, num, key in [(b2, "2F", "2", "floor2"), (b1, "1F", "1", "floor1"), (br, "R2", "2", "rear")]:
@@ -192,7 +205,7 @@ def _broker_main(sim: bool):
                 bolt.sensor_control.set_interval(LOC_INTERVAL_MS)
                 if key == "floor2":
                     bolt.sensor_control.enable('accelerometer', 'locator')
-                    bolt.sensor_control.add_sensor_data_listener(_on_2f_sensor)
+                    bolt.sensor_control.add_sensor_data_listener(_make_shake_listener("floor2", "R1"))
                 else:
                     bolt.sensor_control.enable('locator')
                 bolt.sensor_control.add_sensor_data_listener(_make_loc_listener(key))
@@ -201,29 +214,60 @@ def _broker_main(sim: bool):
             except Exception as e:
                 log_event(f"⚠ {_AIM_LABEL[key]} 센서 스트리밍 불가: {e} — 시간 기반으로 주행")
 
+        # R4 — 수납함에 가만히 두고 정전(조도)·지진(흔들림) 감지. 연결돼 있으면 R1 대신 R4가 감지
+        sense = "R4" if _is_real(b4) else "R1"
+        if _is_real(b4):
+            try:
+                b4.wake()
+            except Exception:
+                pass
+            _mx.forget(b4)
+            _mx.prepare(b4)                              # 경보 화면을 R4에도 미리 저장 (재난 때 R1·R2와 같이 표시)
+            _set_led(b4, 0, 0, 60)                       # 흐린 파랑 — 감지 대기
+            try:
+                b4.sensor_control.set_interval(LOC_INTERVAL_MS)
+                b4.sensor_control.enable('accelerometer')
+                b4.sensor_control.add_sensor_data_listener(_make_shake_listener("spare", "R4"))
+                log_event("📡 R4 가속도 스트리밍 시작 — 흔들리면 지진")
+            except Exception as e:
+                sense = "R1"
+                log_event(f"⚠ R4 가속도 스트리밍 불가: {e} — 정전·지진 감지는 R1이 맡음")
+        with _state_lock:
+            state["sense_robot"] = sense
+        log_event(f"🛰 정전·지진 감지 로봇: {sense}" + (" (수납함에 가만히 두세요)" if sense == "R4" else " (R4 미연결)"))
+
         log_event("🟢 브로커 준비 완료 — 신호 대기 중")
 
         # 하트비트: 30초마다 배터리 조회 (stop event로 중단 가능)
         _broker_stop_evt.clear()
+        light_bolt = b4 if sense == "R4" else b2
+        if _is_real(light_bolt) and hasattr(light_bolt, "get_ambient_light_sensor_value"):
+            _light.start(light_bolt, _broker_stop_evt, who=sense)   # 감지 로봇 조도 → 정전 (연결 해제되면 멈춤)
         while not _broker_stop_evt.wait(30):
-            try:
-                bat2 = b2.get_battery_percentage()
-                bat1 = b1.get_battery_percentage()
-                batr = br.get_battery_percentage()
-                with _state_lock:
-                    state["floor2"]["battery"] = bat2
-                    state["floor1"]["battery"] = bat1
-                    state["rear"]["battery"]   = batr
-                log_event(f"🔋 배터리 — 2F: {bat2}%  1F: {bat1}%  R2: {batr}%")
-            except Exception:
-                pass
+            bats = {}
+            for key, bolt in (("floor2", b2), ("floor1", b1), ("rear", br), ("spare", b4)):
+                if not _is_real(bolt):
+                    continue
+                try:
+                    bats[key] = bolt.get_battery_percentage()     # 한 로봇이 응답 없어도 나머지는 계속
+                except Exception:
+                    pass
+            with _state_lock:
+                for key, v in bats.items():
+                    state[key]["battery"] = v
+            if bats:
+                names = {"floor2": "2F", "floor1": "1F", "rear": "R2", "spare": "R4"}
+                log_event("🔋 배터리 — " + "  ".join(f"{names[k]}: {v}%" for k, v in bats.items()))
 
     # with 블록 종료 → BLE 연결 해제됨
     rt.bolt_2f = None
     rt.bolt_1f = None
     rt.bolt_r2 = None
+    rt.bolt_r4 = None
     with _state_lock:
         state["floor2"]["connected"] = False
         state["floor1"]["connected"] = False
         state["rear"]["connected"]   = False
+        state["spare"]["connected"]  = False
+        state["sense_robot"] = "R1"
     log_event("🔌 Sphero 연결 해제 완료")
