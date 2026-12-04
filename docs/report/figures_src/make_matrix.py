@@ -38,7 +38,8 @@ def card(p):
 
 
 def main():
-    cards = "".join(card(p) for p in catalog())
+    REPORT_SKIP = {"return"}   # 평시 복귀는 시연에서 빠져 보고서 그림에서 뺌
+    cards = "".join(card(p) for p in catalog() if p["name"] not in REPORT_SKIP)
     html = f"""<!doctype html><html><head><meta charset="utf-8"><style>
 html,body{{margin:0;background:#fff;font-family:{FONT};color:#1f2937}}
 .wrap{{width:1600px;padding:34px 40px 30px;box-sizing:border-box}}
@@ -57,7 +58,7 @@ em{{margin-top:4px;font-style:normal;font-size:13px;color:#9aa3af}}
 <h1>Sphero BOLT 8×8 LED 매트릭스 — 상황별 화면</h1>
 <div class="sub">중계기가 상황마다 한 화면을 골라 로봇에 띄움 · 깜빡임·번갈아 보이기는 로봇이 스스로 반복 (주행 중 BLE 명령 최소화)</div>
 <div class="grid">{cards}</div>
-<div class="foot">그림 위쪽 = 로봇이 가는 방향 · 번호(②⑤⑩⑫⑬⑭⑰)는 LED 매트릭스 수정안의 '재난별 동작' 순서</div>
+<div class="foot">그림 위쪽 = 로봇이 가는 방향 · 번호(②⑤⑩⑫⑬⑭)는 LED 매트릭스 수정안의 '재난별 동작' 순서</div>
 </div></body></html>"""
     with open(os.path.join(HERE, "fig5_matrix.html"), "w", encoding="utf-8") as f:
         f.write(html)

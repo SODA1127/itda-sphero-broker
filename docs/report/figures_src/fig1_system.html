@@ -28,7 +28,7 @@
 <text x="522" y="529" font-size="15" fill="#6b7280" font-weight="400" text-anchor="start" dominant-baseline="middle">좌표 보정 · 미끄러짐 학습 · R1 발자국 2m 뒤 추종</text>
 <rect x="500" y="583" width="500" height="108" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="2"/>
 <text x="522" y="619" font-size="19" fill="#1f2937" font-weight="700" text-anchor="start" dominant-baseline="middle">감시 · 예외 처리</text>
-<text x="522" y="655" font-size="15" fill="#6b7280" font-weight="400" text-anchor="start" dominant-baseline="middle">하트비트 → R4 투입 · 이탈 → 수동 조작 · 조도/흔들림</text>
+<text x="522" y="655" font-size="15" fill="#6b7280" font-weight="400" text-anchor="start" dominant-baseline="middle">미연결 → 남은 로봇이 대신 · 이탈 → 수동 조작 · 조도/흔들림</text>
 <rect x="500" y="709" width="500" height="108" rx="10" fill="#ffffff" stroke="#c3cad5" stroke-width="2"/>
 <text x="522" y="745" font-size="19" fill="#1f2937" font-weight="700" text-anchor="start" dominant-baseline="middle">웹 대시보드 (HTML · JS)</text>
 <text x="522" y="781" font-size="15" fill="#6b7280" font-weight="400" text-anchor="start" dominant-baseline="middle">트리거 · 모드/경로 선택 · 위치·도면 · 수동 조작</text>
@@ -48,14 +48,14 @@
 <ellipse cx="1250" cy="650" rx="62" ry="40" fill="#dfe8f4" stroke="#1e3a5f" stroke-width="3"/>
 <text x="1250" y="650" font-size="24" fill="#1e3a5f" font-weight="700" text-anchor="middle" dominant-baseline="middle">R3</text>
 <text x="1330" y="624" font-size="20" fill="#1f2937" font-weight="700" text-anchor="start" dominant-baseline="middle">1층 대기</text>
-<text x="1330" y="654" font-size="15" fill="#6b7280" font-weight="400" text-anchor="start" dominant-baseline="middle">계단 경로(③) 인수인계</text>
+<text x="1330" y="654" font-size="15" fill="#6b7280" font-weight="400" text-anchor="start" dominant-baseline="middle">대피자가 카메라에서 5초 안 보이면 출발</text>
 <text x="1330" y="680" font-size="15" fill="#6b7280" font-weight="400" text-anchor="start" dominant-baseline="middle">1층 출구까지 유도</text>
 <path d="M 1030,525 L 1186,638" fill="none" stroke="#2f6fb8" stroke-width="2.6" marker-end="url(#a2f6fb8)"/>
 <ellipse cx="1250" cy="870" rx="62" ry="40" fill="#dfe8f4" stroke="#1e3a5f" stroke-width="3"/>
 <text x="1250" y="870" font-size="24" fill="#1e3a5f" font-weight="700" text-anchor="middle" dominant-baseline="middle">R4</text>
-<text x="1330" y="844" font-size="20" fill="#1f2937" font-weight="700" text-anchor="start" dominant-baseline="middle">감지 · 수납함 대기</text>
+<text x="1330" y="844" font-size="20" fill="#1f2937" font-weight="700" text-anchor="start" dominant-baseline="middle">센서 · 수납함 대기</text>
 <text x="1330" y="874" font-size="15" fill="#6b7280" font-weight="400" text-anchor="start" dominant-baseline="middle">조도·가속도로 정전·지진 감지</text>
-<text x="1330" y="900" font-size="15" fill="#6b7280" font-weight="400" text-anchor="start" dominant-baseline="middle">고장 시 역할 넘겨받음</text>
+<text x="1330" y="900" font-size="15" fill="#6b7280" font-weight="400" text-anchor="start" dominant-baseline="middle">움직이지 않아 자기 진동 오감지 없음</text>
 <path d="M 1030,525 L 1186,858" fill="none" stroke="#2f6fb8" stroke-width="2.6" marker-end="url(#a2f6fb8)"/>
 <text x="1100" y="560" font-size="20" fill="#2f6fb8" font-weight="700" text-anchor="middle" dominant-baseline="middle">BLE</text>
 <path d="M 1250,252 L 1250,388" fill="none" stroke="#c0392b" stroke-width="3" marker-end="url(#ac0392b)" marker-start="url(#sc0392b)"/>
@@ -70,7 +70,7 @@
 <rect x="40" y="940" width="1560" height="82" rx="12" fill="#f4f4f5" stroke="#8c8c8c" stroke-width="1.5"/>
 <text x="64" y="962" font-size="17" fill="#1f2937" font-weight="700" text-anchor="start" dominant-baseline="middle">통신 역할 분담</text>
 <text x="64" y="994" font-size="16" fill="#2f6fb8" font-weight="700" text-anchor="start" dominant-baseline="middle">BLE</text>
-<text x="110" y="994" font-size="15" fill="#1f2937" font-weight="400" text-anchor="start" dominant-baseline="middle">중계기 ↔ 로봇 4대 — 트리거·주행·표시 명령, 위치(0.1초) 수신, 하트비트</text>
+<text x="110" y="994" font-size="15" fill="#1f2937" font-weight="400" text-anchor="start" dominant-baseline="middle">중계기 ↔ 로봇 4대 — 트리거·주행·표시 명령, 위치(0.1초) 수신, 배터리 확인</text>
 <text x="720" y="994" font-size="16" fill="#c0392b" font-weight="700" text-anchor="start" dominant-baseline="middle">IR</text>
 <text x="752" y="994" font-size="15" fill="#1f2937" font-weight="400" text-anchor="start" dominant-baseline="middle">R1 송출 → R2 수신, 약 1~3m — 이탈 감지</text>
 <text x="1140" y="994" font-size="16" fill="#7d3c98" font-weight="700" text-anchor="start" dominant-baseline="middle">Wi-Fi</text>
