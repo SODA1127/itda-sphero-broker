@@ -23,7 +23,7 @@ FLOORPLAN_PDF   = os.path.join(ROOT, "팔달관_도면.pdf")
 
 SHAKE_DEV_R4    = 0.5          # G  — R4: 평소 1G에서 이만큼 벗어나면 흔들기 (수납함에 가만히 있어 민감하게, 12/02)
 
-# 정전 — R1 조도 센서 (bandi/light.py)
+# 정전 — R4 조도 센서 (bandi/light.py)
 BLACKOUT_LUX       = 30.0      # 이 미만이면 어두움 (12/02 10 → 30)
 BLACKOUT_SEC       = 3.0       # 어두움이 이만큼 이어지면 정전 신호
 BLACKOUT_RESET_LUX = 40.0      # 이 이상으로 밝아져야 '다시 밝아짐' (경계값에서 깜빡임 방지)
@@ -77,6 +77,8 @@ ROUTES_2F = {
 }
 
 DEFAULT_ROUTE = "short"    # ① 최단 — 2층 출구
+
+HANDOFF_GONE_SEC = 5.0     # ③ 계단 앞: 대피자가 R2 카메라에서 이만큼 연속으로 안 보이면 R3 출발
 
 ROUTE_2F_M = ROUTES_2F[DEFAULT_ROUTE]["route"]     # 기본 경로 (대시보드 도면 표시용)
 

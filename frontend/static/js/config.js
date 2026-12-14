@@ -8,7 +8,7 @@ const EXCEPTIONS   = BANDI.EXCEPTIONS;
 const PHASES = ['idle', 'armed', 'guiding', 'handoff', 'complete'];
 const PATH_NOTES = {
   fire:  '<b>네트워크 경유</b> — 화재는 로봇이 직접 감지할 수 없음. 외부 신호(수신반 대역)를 중계기가 받아 전달.',
-  quake: '<b>다중 교차검증</b> — 1대만 흔들리면 외부 접촉, 여러 대가 동시에 흔들리면 지진 확정. (PoC: R1 가속도 ' + BANDI.SHAKE_THRESHOLD + 'G↑)',
+  quake: '<b>다중 교차검증</b> — 1대만 흔들리면 외부 접촉, 여러 대가 동시에 흔들리면 지진 확정. (PoC: 수납함 R4 가속도 1G ± ' + BANDI.SHAKE_DEV_R4 + 'G)',
   black: '<b>자립 감지</b> — 정전 시 공유기도 꺼짐. 로봇이 광센서로 스스로 판정하고 저장 경로로 유도. (PoC: 브로커가 저장 경로를 그대로 실행)'
 };
 const ROBOTS = [

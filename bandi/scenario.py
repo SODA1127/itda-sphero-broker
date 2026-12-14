@@ -4,6 +4,7 @@ import threading
 import time
 
 from . import matrix as _mx
+from .camera import STILL_STALE_SEC, _follow, _follow_lock, person_visible
 from .config import (
     BOX_DISASTERS,
     DEPLOY_START_TTS,
@@ -11,6 +12,7 @@ from .config import (
     DEFAULT_SPEEDS,
     DISASTERS,
     EVAC_PATH_1F,
+    HANDOFF_GONE_SEC,
     QUAKE_SETTLE_SEC,
     ROUTES_2F,
     SIGNAL_COOLDOWN,
@@ -107,6 +109,28 @@ def _reset_signal_after(seconds: float, gen: int):
 
 END_TURN_SEC = 1.5   # 경로 끝 제자리 회전에 주는 시간 (BOLT가 돌고 멈출 때까지)
 
+
+def _wait_person_gone(gen):
+    """계단 앞 — 대피자가 R2 카메라에서 HANDOFF_GONE_SEC 동안 연속으로 안 보이면 True.
+    감지가 꺼져 있거나 값이 안 오면 안 보이는 것으로 세므로, 그때는 도착 HANDOFF_GONE_SEC 뒤 출발"""
+    now = time.time()
+    if not person_visible(now):
+        with _follow_lock:
+            cam_on = _follow["active"] and now - _follow["last_ts"] <= STILL_STALE_SEC
+        if not cam_on:
+            log_event(f"⚠ R2 카메라 감지 값이 없음 — 계단 도착 {HANDOFF_GONE_SEC:g}초 뒤 R3 출발")
+    log_event(f"👀 대피자가 R2 카메라에서 {HANDOFF_GONE_SEC:g}초 안 보이면 R3 출발")
+    last_seen = now
+    while gen == rt.run_gen:
+        now = time.time()
+        if person_visible(now):
+            last_seen = now
+        elif now - last_seen >= HANDOFF_GONE_SEC:
+            log_event(f"🚶 대피자가 R2 카메라에서 {HANDOFF_GONE_SEC:g}초 안 보임 → 중계기가 R3에 출발 명령")
+            return True
+        time.sleep(0.1)
+    return False
+
 def _run_2f_then_1f(gen):
     """2F 경로(R1 선두 + R2 후방 추종) 완료 → 1F 자동 출발 (연결된 쪽만 실행)"""
     def live():
@@ -193,10 +217,13 @@ def _run_2f_then_1f(gen):
                 _queue_tts(VOICE_EXIT)
             _set_phase("complete")
             return
-        log_event("🏁 2F 계단 앞 도달 → 중계기가 R3에 출발 명령")
+        log_event("🏁 2F 계단 앞 도달")
         if r1_on:                                    # ⑫ 계단 앞 도착 — ↓ 초록 + 음성
             _mx.show("floor2", "stairs")
             _queue_tts(VOICE_STAIRS)
+        _set_phase("handoff")
+        if _active("floor1") and not _wait_person_gone(gen):
+            return
     elif not to_stairs:
         log_event("ℹ️  2F 미연결 — 고른 경로는 2층 출구로 끝나 R3는 출발 안 함")
         _set_phase("complete")
@@ -205,7 +232,8 @@ def _run_2f_then_1f(gen):
         log_event("ℹ️  2F 미연결 — 1F 직접 출발")
     if not live():
         return
-    _set_phase("handoff")
+    if state["phase"] != "handoff":
+        _set_phase("handoff")
     if _active("floor1"):
         if not _run_path(rt.bolt_1f, EVAC_PATH_1F, "floor1", "1F",
                          move_color=(0, 100, 255), done_color=(0, 255, 0), gen=gen):

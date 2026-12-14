@@ -166,9 +166,9 @@
       <div class="accel-box"><div class="axis">Y</div><div class="val" id="ay">0.00</div></div>
       <div class="accel-box"><div class="axis">Z</div><div class="val" id="az">0.00</div></div>
     </div>
-    <div class="sub-label" style="margin-top:6px;"><span id="accWho">R1</span> 가속도계 (G) — 흔들기 임계: <span id="shakeThr">{{ cfg.SHAKE_THRESHOLD }}G</span>
+    <div class="sub-label" style="margin-top:6px;"><span id="accWho">R4</span> 가속도계 (G) — 흔들기 임계: <span id="shakeThr"></span>
       <button class="btn btn-reset" id="btnShake" onclick="toggleShake()" style="margin-left:8px;padding:2px 9px;font-size:11px;">🌍 흔들기 감지 —</button></div>
-    <div class="sub-label" style="margin-top:6px;"><span id="senseWho">R1</span> 조도 <b id="luxVal">—</b> lux — {{ cfg.BLACKOUT_LUX|int }} lux 미만 {{ cfg.BLACKOUT_SEC|int }}초면 정전
+    <div class="sub-label" style="margin-top:6px;"><span id="senseWho">R4</span> 조도 <b id="luxVal">—</b> lux — {{ cfg.BLACKOUT_LUX|int }} lux 미만 {{ cfg.BLACKOUT_SEC|int }}초면 정전
       <button class="btn btn-reset" id="btnLight" onclick="toggleLight()" style="margin-left:8px;padding:2px 9px;font-size:11px;">💡 정전 감지 —</button>
       <span id="simLuxBox" hidden style="margin-left:6px;">시뮬 조도
         <button class="btn btn-reset" onclick="setSimLux(3)" style="padding:2px 7px;font-size:11px;">끄기 (3 lux)</button>

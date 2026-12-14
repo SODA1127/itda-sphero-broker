@@ -52,7 +52,7 @@ def api_status():
             "floor1":        state["floor1"],
             "rear":          state["rear"],
             "spare":         state["spare"],
-            "sense_robot":   state.get("sense_robot", "R1"),
+            "sense_robot":   state.get("sense_robot", ""),
             "box_mode":      state["box_mode"],
             "trigger_count": state["trigger_count"],
             "phase":         state["phase"],
@@ -315,18 +315,18 @@ def api_disconnect():
 
 @bp.route("/api/shake", methods=["POST"])
 def api_shake():
-    """R1 흔들기 지진 감지 켜기/끄기 — 테스트 중 로봇을 손으로 옮길 때는 끔"""
+    """R4 흔들기 지진 감지 켜기/끄기 — 테스트 중 로봇을 손으로 옮길 때는 끔"""
     on = bool((flask_request.get_json(silent=True) or {}).get("on"))
     with _state_lock:
         state["shake_detect"] = on
     _save_settings()
-    log_event(f"🌍 R1 흔들기 지진 감지 {'켬' if on else '끔 — 테스트 중 로봇을 옮겨도 지진으로 보지 않음'}")
+    log_event(f"🌍 R4 흔들기 지진 감지 {'켬' if on else '끔 — 테스트 중 로봇을 옮겨도 지진으로 보지 않음'}")
     return jsonify({"ok": True, "on": on})
 
 
 @bp.route("/api/light", methods=["POST"])
 def api_light():
-    """R1 조도 정전 감지 켜기/끄기 {on}, 시뮬레이션이면 가짜 조도 {sim_lux}"""
+    """R4 조도 정전 감지 켜기/끄기 {on}, 시뮬레이션이면 가짜 조도 {sim_lux}"""
     data = flask_request.get_json(silent=True) or {}
     if "sim_lux" in data:
         if not state["sim_mode"]:
@@ -337,13 +337,13 @@ def api_light():
             return jsonify({"ok": False, "error": "조도가 숫자가 아님"}), 400
         with _state_lock:
             state["sim_lux"] = lux
-        log_event(f"💡 (시뮬레이션) R1 조도 {lux:g} lux")
+        log_event(f"💡 (시뮬레이션) R4 조도 {lux:g} lux")
         return jsonify({"ok": True, "sim_lux": lux})
     on = bool(data.get("on"))
     with _state_lock:
         state["light_detect"] = on
     _save_settings()
-    log_event(f"💡 R1 조도 정전 감지 {'켬' if on else '끔 — 테스트 중 불을 끄거나 로봇을 가려도 정전으로 보지 않음'}")
+    log_event(f"💡 R4 조도 정전 감지 {'켬' if on else '끔 — 테스트 중 불을 끄거나 로봇을 가려도 정전으로 보지 않음'}")
     return jsonify({"ok": True, "on": on})
 
 

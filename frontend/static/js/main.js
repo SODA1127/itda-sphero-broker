@@ -18,9 +18,9 @@ function update() {
       document.getElementById('conn2f').textContent = c2 ? '연결됨' : '연결 안됨';
       document.getElementById('bat2f').style.width  = d.floor2.battery + '%';
       document.getElementById('bat2fTxt').textContent = `배터리 ${d.floor2.battery}%`;
-      // 정전·지진 감지 로봇(R4가 연결되면 R4, 아니면 R1)의 가속도·조도를 보여 줌
-      const who = d.sense_robot || 'R1';
-      const acc = (who === 'R4' ? d.spare?.accel : d.floor2.accel) || {};
+      // 정전·지진 감지 로봇 R4의 가속도·조도 (R4 미연결이면 자동 감지 없음)
+      const who = d.sense_robot || 'R4 미연결';
+      const acc = d.spare?.accel || {};
       document.getElementById('ax').textContent = (acc.x ?? 0).toFixed(2);
       document.getElementById('ay').textContent = (acc.y ?? 0).toFixed(2);
       document.getElementById('az').textContent = (acc.z ?? 0).toFixed(2);
@@ -152,10 +152,10 @@ function setSpheroName(sel, name) {
   sel.addEventListener('change', e => { e.target.dataset.touched = '1'; });
 });
 
-// R1 흔들기 지진 감지 — 테스트 중에는 꺼 두면 로봇을 손으로 옮겨도 지진이 발동하지 않음
+// R4 흔들기 지진 감지 — 테스트 중에는 꺼 두면 로봇을 손으로 옮겨도 지진이 발동하지 않음
 let shakeOn = true;
 function toggleShake() { postJSON('/api/shake', { on: !shakeOn }); }
-// R1 조도 정전 감지 — 테스트 중 불을 끄거나 로봇을 가릴 때는 끔
+// R4 조도 정전 감지 — 테스트 중 불을 끄거나 로봇을 가릴 때는 끔
 let lightOn = true;
 function toggleLight() { postJSON('/api/light', { on: !lightOn }); }
 function setSimLux(lux) { postJSON('/api/light', { sim_lux: lux }); }

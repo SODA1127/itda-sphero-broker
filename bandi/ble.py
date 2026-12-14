@@ -1,4 +1,4 @@
-"""BLE 연결 — Sphero 연결·센서 스트리밍·하트비트, 감지 로봇(R4, 없으면 R1)의 흔들기(지진)·조도(정전) 감지"""
+"""BLE 연결 — Sphero 연결·센서 스트리밍·하트비트, 감지 로봇 R4의 흔들기(지진)·조도(정전) 감지"""
 
 import contextlib
 import threading
@@ -24,7 +24,7 @@ def _make_shake_listener(key, who):
             with _state_lock:
                 state[key]["accel"] = {"x": round(ax, 2), "y": round(ay, 2), "z": round(az, 2)}
             magnitude = (ax**2 + ay**2 + az**2) ** 0.5
-            if abs(magnitude - 1.0) < SHAKE_DEV_R4 or not state["shake_detect"] or state.get("sense_robot") != who:
+            if abs(magnitude - 1.0) < SHAKE_DEV_R4 or not state["shake_detect"]:
                 return
             rt.last_shake_ts = time.time()
             if rt.triggered or state["phase"] in ("armed", "guiding", "handoff"):
@@ -191,7 +191,7 @@ def _broker_main(sim: bool):
             ).start()
             log_event(f"💡 {floor} 매트릭스 'Floor {num}' 스크롤 시작")
 
-        # 센서 스트리밍: R1 가속도(흔들기 = 지진) + 세 로봇 위치(locator)
+        # 센서 스트리밍: 세 로봇 위치(locator) — 흔들기·조도 감지는 아래 R4만
         for bolt, key in ((b2, "floor2"), (br, "rear"), (b1, "floor1")):
             if not _is_real(bolt):
                 continue
@@ -206,8 +206,8 @@ def _broker_main(sim: bool):
             except Exception as e:
                 log_event(f"⚠ {_AIM_LABEL[key]} 센서 스트리밍 불가: {e} — 시간 기반으로 주행")
 
-        # R4 — 수납함에 가만히 두고 정전(조도)·지진(흔들림) 감지. 연결돼 있으면 R1 대신 R4가 감지
-        sense = "R4" if _is_real(b4) else "R1"
+        # R4 — 수납함에 가만히 두고 정전(조도)·지진(흔들림) 감지. 주행 로봇은 자기 진동·이동 때문에 감지에 쓰지 않음
+        sense = "R4" if _is_real(b4) else ""
         if _is_real(b4):
             try:
                 b4.wake()
@@ -222,19 +222,20 @@ def _broker_main(sim: bool):
                 b4.sensor_control.add_sensor_data_listener(_make_shake_listener("spare", "R4"))
                 log_event("📡 R4 가속도 스트리밍 시작 — 흔들리면 지진")
             except Exception as e:
-                sense = "R1"
-                log_event(f"⚠ R4 가속도 스트리밍 불가: {e} — 정전·지진 감지는 R1이 맡음")
+                log_event(f"⚠ R4 가속도 스트리밍 불가: {e} — 지진 자동 감지 꺼짐")
         with _state_lock:
             state["sense_robot"] = sense
-        log_event(f"🛰 정전·지진 감지 로봇: {sense}" + (" (수납함에 가만히 두세요)" if sense == "R4" else " (R4 미연결)"))
+        if sense:
+            log_event("🛰 정전·지진 감지 로봇: R4 (수납함에 가만히 두세요)")
+        else:
+            log_event("⚠ R4 미연결 — 정전·지진 자동 감지 없음 (대시보드 버튼으로 발생)")
 
         log_event("🟢 브로커 준비 완료 — 신호 대기 중")
 
         # 하트비트: 30초마다 배터리 조회 (stop event로 중단 가능)
         _broker_stop_evt.clear()
-        light_bolt = b4 if sense == "R4" else b2
-        if _is_real(light_bolt) and hasattr(light_bolt, "get_ambient_light_sensor_value"):
-            _light.start(light_bolt, _broker_stop_evt, who=sense)   # 감지 로봇 조도 → 정전 (연결 해제되면 멈춤)
+        if _is_real(b4) and hasattr(b4, "get_ambient_light_sensor_value"):
+            _light.start(b4, _broker_stop_evt)       # R4 조도 → 정전 (연결 해제되면 멈춤)
         while not _broker_stop_evt.wait(30):
             bats = {}
             for key, bolt in (("floor2", b2), ("floor1", b1), ("rear", br), ("spare", b4)):
@@ -261,5 +262,5 @@ def _broker_main(sim: bool):
         state["floor1"]["connected"] = False
         state["rear"]["connected"]   = False
         state["spare"]["connected"]  = False
-        state["sense_robot"] = "R1"
+        state["sense_robot"] = ""
     log_event("🔌 Sphero 연결 해제 완료")

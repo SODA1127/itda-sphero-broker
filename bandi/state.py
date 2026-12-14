@@ -87,14 +87,14 @@ state = {
     "deploy": {"stage": "", "still": 0.0, "placed": False},   # placed: 수납함에서 나와 배치된 상태
     # 수납함 출동 모드 — 정전·지진이면 수납함에서 나와 대피자 3초 머묾 확인 뒤 출발 (끄면 지금 자리에서 바로 출발)
     "box_mode": _load_setting("box_mode", 1, 0, 1) >= 0.5,
-    # R1을 흔들면 지진 — 테스트 중 로봇을 손으로 옮기면 오발동하므로 끌 수 있게
+    # R4를 흔들면 지진 — 테스트 중 로봇을 손으로 옮기면 오발동하므로 끌 수 있게
     "shake_detect": _load_setting("shake_detect", 1, 0, 1) >= 0.5,
-    # R1 조도로 정전 감지 — 테스트 중 로봇을 가리거나 불을 끄면 오발동하므로 끌 수 있게
+    # R4 조도로 정전 감지 — 테스트 중 로봇을 가리거나 불을 끄면 오발동하므로 끌 수 있게
     "light_detect": _load_setting("light_detect", 1, 0, 1) >= 0.5,
     "lux": None,                # 감지 로봇 조도 (lux) — 마지막으로 읽은 값
     "sim_lux": 300.0,           # 시뮬레이션 조도 — 대시보드에서 바꿔 정전 흉내
     "spare": {"connected": False, "battery": 0, "accel": {"x": 0.0, "y": 0.0, "z": 0.0}},   # R4 (감지 로봇)
-    "sense_robot": "R1",        # 정전·지진을 감지하는 로봇 — R4가 연결되면 R4
+    "sense_robot": "",          # 정전·지진을 감지하는 로봇 — R4가 연결되면 "R4", 아니면 "" (자동 감지 없음)
     # 앱이 보낸 셀피 카메라 정면 방위 (자북 기준 시계 방향 도). quality: 1 = 폰 세움, 0 = 눕힘
     "phone": {"azimuth": None, "quality": 0.0, "accuracy": None, "ts": 0.0},
     # 나침반 자동 에임 진행 상태 (로봇별)

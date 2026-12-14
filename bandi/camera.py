@@ -57,6 +57,12 @@ def person_still_secs(now):
             return 0.0
         return now - _follow["still_since"]
 
+
+def person_visible(now):
+    """지금 R2 카메라에 대피자가 보이는지 (감지 꺼짐·값이 오래됨이면 False)"""
+    with _follow_lock:
+        return _follow["active"] and _follow["person"] and now - _follow["last_ts"] <= STILL_STALE_SEC
+
 # ⑩ 사람이 안 따라옴 (모든 안내 대상): R2 폰 카메라에서 앞사람이 사라지면 폰이 음성으로 경로 이탈을 알리고
 #    R1 매트릭스에 ↓ 노랑 깜빡. 로봇은 멈추지 않음 (팀 결정 11/28). 이름의 BLIND는 처음 만든 모드 이름
 BLIND_LOST_SEC    = 2.0    # 이만큼 안 보이면 이탈

@@ -123,13 +123,16 @@ def api_follow_direction():
             _follow["fallen_since"] = now
         elif not fallen:
             _follow["fallen_since"] = None
-        # 시야 이탈 판단 — ⑩ 모든 안내 대상 (로봇은 계속 감)
+        # 시야 이탈 판단 — ⑩ 모든 안내 대상 (로봇은 계속 감).
+        # 계단 인수인계 중에는 대피자가 계단으로 내려가 안 보이는 게 정상 → 이탈 안내 안 함
         speak, back = None, False
         _follow["person"] = person
         _update_still(person, fallen, direction, now)
         if person:
             back = _follow["lost_alert_ts"] is not None
             _follow.update(seen=True, lost_since=None, lost_alert_ts=None)
+        elif state["phase"] == "handoff":
+            _follow.update(lost_since=None, lost_alert_ts=None)
         elif _follow["seen"]:
             _follow["lost_since"] = _follow["lost_since"] or now
             last = _follow["lost_alert_ts"]
