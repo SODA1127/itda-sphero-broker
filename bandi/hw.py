@@ -86,6 +86,11 @@ _sim_pose = {k: [0.0, 0.0, 0, 0, time.time()] for k in _ROBOT_KEYS}  # SIM: x, y
 
 _org_off  = {k: (0.0, 0.0) for k in _ROBOT_KEYS}               # 원점 리셋 뒤 '지금 자리' 좌표 (헤딩 좌표 cm) — 보통 (0, 0)
 
+# 자동 주행 중 방향 미세 조정 (대시보드 R2 ⟲ 5° / ⟳ 5°): [각도(도), 위치 보정 x, y cm]
+# 주행 명령에 각도를 더하고, 위치 값은 지금 자리를 중심으로 같은 각도만큼 되돌려 보여 준다
+# → 따라가기 보정이 조정한 방향을 다시 원래대로 끌어오지 않는다
+_steer    = {k: [0.0, 0.0, 0.0] for k in _ROBOT_KEYS}
+
 def _bolt_of(key):
     return {"floor2": rt.bolt_2f, "rear": rt.bolt_r2, "floor1": rt.bolt_1f}[key]
 
@@ -109,6 +114,34 @@ def _unrot(x, y, rot):
     """위치 좌표축이 헤딩 좌표보다 rot도 돌아가 있을 때 헤딩 좌표로 되돌림"""
     r = math.radians(rot)
     return (x * math.cos(r) - y * math.sin(r), y * math.cos(r) + x * math.sin(r))
+
+def _rot_cw(x, y, a):
+    """벡터를 헤딩 방향(시계 방향)으로 a도 돌림"""
+    r = math.radians(a)
+    return (x * math.cos(r) + y * math.sin(r), -x * math.sin(r) + y * math.cos(r))
+
+def _steer_deg(key):
+    return _steer[key][0]
+
+def _steer_view(key, p):
+    d, cx, cy = _steer[key]
+    x, y = _rot_cw(p[0], p[1], -d)
+    return (x + cx, y + cy)
+
+def steer_nudge(key, bolt, delta):
+    """주행 방향을 delta도 돌림 (+ = 오른쪽). 지금 자리의 위치 값은 바뀌지 않음. 누적 각도를 돌려줌"""
+    p = _pos_true(key, bolt)
+    d = _steer[key][0] + delta
+    if p is None:
+        _steer[key][0] = d
+    else:
+        before = _steer_view(key, p)
+        x, y = _rot_cw(p[0], p[1], -d)
+        _steer[key] = [d, before[0] - x, before[1] - y]
+    return d
+
+def steer_reset(key):
+    _steer[key] = [0.0, 0.0, 0.0]
 
 def _make_loc_listener(key):
     def _on(data):
@@ -138,6 +171,7 @@ def _note_drive_fail(key, e):
 
 
 def _drive(key, bolt, heading, speed):
+    heading += _steer[key][0]
     if not _is_real(bolt):
         _sim_advance(key)
         _sim_pose[key][2], _sim_pose[key][3] = heading % 360, speed
@@ -149,6 +183,7 @@ def _drive(key, bolt, heading, speed):
 
 def _drive_reverse(key, bolt, heading, speed):
     """앞을 heading으로 둔 채 뒤로 — spherov2 roll_start(음수)는 180°를 더해 돌아선 뒤 원래 앞쪽으로 가 버림"""
+    heading += _steer[key][0]
     if not _is_real(bolt):
         _sim_advance(key)
         _sim_pose[key][2], _sim_pose[key][3] = heading % 360, -speed
@@ -160,6 +195,7 @@ def _drive_reverse(key, bolt, heading, speed):
             _note_drive_fail(key, e)
 
 def _halt(key, bolt, heading):
+    heading += _steer[key][0]
     if not _is_real(bolt):
         _sim_advance(key)
         _sim_pose[key][3] = 0
@@ -176,7 +212,11 @@ def _raw(key):
     return (loc[0], loc[1])
 
 def _pos(key, bolt):
-    """헤딩 좌표계 현재 위치 (cm). 아직 못 믿으면 None"""
+    """헤딩 좌표계 현재 위치 (cm). 아직 못 믿으면 None — 주행 중 방향 조정(_steer) 반영"""
+    p = _pos_true(key, bolt)
+    return None if p is None else _steer_view(key, p)
+
+def _pos_true(key, bolt):
     if not _is_real(bolt):
         _sim_advance(key)
         return (_sim_pose[key][0], _sim_pose[key][1])

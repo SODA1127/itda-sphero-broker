@@ -5,7 +5,7 @@ import os
 import tempfile
 import time
 
-from .config import FOLLOW_END_GAP_M, TARGET_MODES, _build_2f_paths
+from .config import FOLLOW_END_GAP_M, _build_2f_paths
 from .hw import _angle_of, _drive, _halt, _is_real, _loc_rot, _norm180, _pos, _raw, _set_led, _set_matrix
 from .manual import _enter_manual
 from .nav import (
@@ -19,6 +19,7 @@ from .nav import (
     _wpts,
 )
 from .state import (
+    drive_speed,
     _active,
     _mark_motion_end,
     _save_settings,
@@ -185,7 +186,7 @@ def _run_r2_follow(gen, fallback_path=None):
         return False
     gap = state["follow_gap"] * 100
     end_gap = min(FOLLOW_END_GAP_M, state["follow_gap"]) * 100
-    speed = min(255, int(state["speeds"][key] * TARGET_MODES[state["target"]]["mps"]))
+    speed = drive_speed(key)
     min_spd = max(NAV_MIN_SPEED, int(speed * FOLLOW_MIN_SPEED_RATIO))
     # R2가 출발하는 순간 R1이 실제로 있던 자리 — R2는 먼저 이 점으로 간 뒤 R1이 지나간 길을 따라간다
     # (R1이 직전 복귀 오차 등으로 '정면 간격만큼 앞'에 정확히 있지 않아도 흐름대로 따라가게)
@@ -424,15 +425,8 @@ def _run_r2_follow(gen, fallback_path=None):
         _set_ir("off")
     return ok
 
-def _run_r2_delayed(gen, delay, path):
-    """R2는 delay초 뒤 출발 — 대기 중 상황 해제되면 출발하지 않음"""
-    if delay > 0:
-        log_event(f"  R2 {delay:g}초 뒤 출발")
-        end = time.time() + delay
-        while time.time() < end:
-            if gen != rt.run_gen:
-                return
-            time.sleep(0.05)
+def _run_r2(gen, path):
+    """R2는 R1과 동시 출발 — R1이 있으면 R1 좌표를 간격만큼 뒤에서 따라가고, 없으면 R1 경로를 대신 주행"""
     if _active("floor2"):
         return _run_r2_follow(gen)
     _run_path(rt.bolt_r2, path, "rear", "R2",

@@ -15,7 +15,11 @@ function renderManual(d) {
   chip.className = 'ir-chip ' + (d.ir || 'off');
   chip.textContent = IR_TEXT[d.ir] || 'IR —';
   if (!manualOn) stopAllKeys();
+  const st = d.r2_steer || 0;
+  document.getElementById('steerR2').textContent = '방향 조정 ' + (st > 0 ? '+' : '') + st + '°';
 }
+// 자동 주행 중 R2 방향 미세 조정 ±5° (수동 조작으로 넘기지 않고 진행 방향만 살짝 돌림)
+function steerR2(dir) { manualPost('/api/r2/steer', { dir }).then(update); }
 function manualPost(url, body) {
   return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     .then(r => r.json()).then(j => { if (!j.ok) alert(j.error); return j; }).catch(console.error);

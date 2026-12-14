@@ -13,7 +13,7 @@ SPHERO_1F_NAME  = "SB-D721"   # 1층 Sphero BLE 이름 (R3 대기)
 
 SPHERO_R2_NAME  = "SB-3601"   # 2층 후방 Sphero BLE 이름 (R2, 스마트폰 트롤리)
 
-SPHERO_R4_NAME  = "SB-9BDE"   # R4 (예비 · 정전/지진 감지 — 수납함에 두고 조도·흔들림을 봄)
+SPHERO_R4_NAME  = "SB-9BDE"   # R4 (정전/지진 감지 — 수납함에 두고 조도·흔들림을 봄)
 
 SPHERO_NAMES    = ["SB-25D4", "SB-3601", "SB-9BDE", "SB-D721"]   # 대시보드 연결 설정 드롭다운에 나오는 볼트 이름
 
@@ -37,15 +37,19 @@ SIGNAL_COOLDOWN = 10           # 초  — 한 번 신호 후 재차단 시간
 # 속도 기본값 (0~255) — 대시보드 "주행 속도"에서 바꾸면 speed_settings.json에 저장돼 재시작 후에도 유지
 DEFAULT_SPEEDS = {
     "floor2": 100,     # R1 (2층 선두)
-    "rear":   150,     # R2 (2층 후방) — 스마트폰을 실어 무거우므로 더 세게. 실제 속도가 R1과 같아야 간격 유지
+    "rear":   160,     # R2 (2층 후방) — 직접 정하지 않음: R1 기본 속도 × R2_SPEED_RATIO로 계산 (_load_speeds·/api/speeds)
     "floor1": 100,     # R3 (1층)
 }
+
+R2_SPEED_RATIO     = 1.6   # R2 = 기본 속도(R1) × 1.6 — 트롤리를 끌어 저속에서 실제 속도가 더 떨어짐 (보고서 2-4)
+R2_SLOW_MODE_BOOST = 1.2   # 어린이·노인 모드에서 R2만 1.2배 더 (속도가 낮을수록 트롤리 영향이 커서)
+
+def r2_speed_of(base):
+    return min(255, round(base * R2_SPEED_RATIO))
 
 DEFAULT_TURN_PAUSE_SEC = 1.0 # 꺾기 전 정지 시간 — 멈춘 동안 매트릭스에 꺾는 방향 화살표 (0~10초)
 
 DEFAULT_R2_DIST_PCT = 100     # R2 거리 보정(%) — 폰 무게로 덜 가면 올림. 구간 시간에 곱해 같은 비율로 더 감 (50~200)
-
-DEFAULT_R2_DELAY_SEC = 0.0   # R2(후방) 출발 지연 — 0이면 R1과 동시 출발해 R1이 지나간 경로를 간격만큼 뒤에서 따라감 (0~30초)
 
 SPEED_REF      = 100   # DRIVE_MPS를 잰 기준 속도 값
 
@@ -162,6 +166,7 @@ def _load_speeds():
                 speeds[k] = saved[k]
     except (OSError, ValueError):
         pass
+    speeds["rear"] = r2_speed_of(speeds["floor2"])
     return speeds
 
 def _load_aim_trim():
@@ -202,7 +207,7 @@ def _load_setting(key, default, lo, hi):
 TARGET_MODES = {
     "normal": {"label": "일반",   "icon": "🚶", "mps": 1.0, "led": "표준 화살표",   "voice": "기본 안내 1회"},
     "elder":  {"label": "노인",   "icon": "🧓", "mps": 0.6, "led": "대형 화살표",   "voice": "주기적으로 또렷하게"},
-    "child":  {"label": "어린이", "icon": "🧒", "mps": 0.8, "led": "친근한 캐릭터", "voice": "쉽고 짧은 문구"},
+    "child":  {"label": "어린이", "icon": "🧒", "mps": 0.7, "led": "친근한 캐릭터", "voice": "쉽고 짧은 문구"},
 }
 
 DISASTERS = {
@@ -217,9 +222,8 @@ DISASTERS = {
 EXCEPTIONS = {
     "E1": "센서 오인식 — 3초 미만 조도 하강 무시",
     "E2": "경로 이탈 — IR 끊김·경로 벗어남·R1과 3m 넘게 뒤처짐·정체면 R2 수동 조작(원격) 전환",
-    "E3": "장애물 충돌 — 0.3m 후진 후 회피 재시도",
     "E4": "통신 단절 — 저장 경로로 계속 유도",
-    "E5": "로봇 고장 — 예비 로봇이 역할 넘겨받아 투입",
+    "E5": "로봇 미연결 — R1이 없으면 R2가 R1 경로 선도, R3가 없으면 2층 구간까지만 안내",
 }
 
 QUAKE_SETTLE_SEC = 2.0
@@ -279,7 +283,7 @@ DEPLOY_R2_SIDE_M = 0.45   # R2가 꺾은 뒤 적어도 이만큼은 가게 — �
 DEPLOY_EXTRA_GAP_M = 0.3  # 대기 때 R2는 R1 뒤 (전방–후방 간격 + 이만큼) — 대피자가 설 자리
 DEFAULT_DEPLOY_SLOT_CM = 35   # 수납함 R1 칸–R2 칸 중심 간격 (R2는 R1의 로봇 기준 오른쪽 칸)
 DEPLOY_STILL_SEC = 3.0    # 대피자가 R1·R2 사이에서 이만큼 머물면(카메라 다가옴·정지·멀어짐) 경로 안내 시작
-BOX_DISASTERS    = ("black", "quake")   # 수납함 출동 모드면 이 재난은 수납함에서 나와 대피자를 기다린 뒤 출발 (센서 감지 재난)
+BOX_DISASTERS    = ("fire", "black", "quake")   # 수납함 출동 모드면 모든 재난에서 수납함에서 나와 대피자를 기다린 뒤 출발 (보고서 3-2 공통 동작)
 DEPLOY_START_TTS = "경로 안내를 시작합니다"
 
 DEPLOY_THEN_TEST = False  # False = 출동(배치)만 하고 멈춤 → 이어서 재난 트리거로 고른 2층 경로 시험.

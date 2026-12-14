@@ -64,16 +64,16 @@ def person_visible(now):
         return _follow["active"] and _follow["person"] and now - _follow["last_ts"] <= STILL_STALE_SEC
 
 # ⑩ 사람이 안 따라옴 (모든 안내 대상): R2 폰 카메라에서 앞사람이 사라지면 폰이 음성으로 경로 이탈을 알리고
-#    R1 매트릭스에 ↓ 노랑 깜빡. 로봇은 멈추지 않음 (팀 결정 11/28). 이름의 BLIND는 처음 만든 모드 이름
-BLIND_LOST_SEC    = 2.0    # 이만큼 안 보이면 이탈
+#    R1 매트릭스에 ↓ 노랑 깜빡. 로봇은 멈추지 않음 (팀 결정 11/28)
+LOST_SEC    = 2.0    # 이만큼 안 보이면 이탈
 
-BLIND_REPEAT_SEC  = 8.0    # 돌아올 때까지 이 간격으로 다시 알림
+LOST_REPEAT_SEC  = 8.0    # 돌아올 때까지 이 간격으로 다시 알림
 
-BLIND_LOST_TTS    = "경로를 벗어났습니다. 그 자리에 멈춰 주세요. 안내 소리 쪽으로 천천히 돌아오세요."
+LOST_TTS    = "경로를 벗어났습니다. 그 자리에 멈춰 주세요. 안내 소리 쪽으로 천천히 돌아오세요."
 
-BLIND_REPEAT_TTS  = "경로를 벗어났습니다. 멈춰 주세요."
+LOST_REPEAT_TTS  = "경로를 벗어났습니다. 멈춰 주세요."
 
-BLIND_BACK_TTS    = "다시 경로에 들어왔습니다. 앞으로 계속 가세요."
+LOST_BACK_TTS    = "다시 경로에 들어왔습니다. 앞으로 계속 가세요."
 
 _follow_lock = threading.Lock()
 

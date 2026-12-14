@@ -35,7 +35,7 @@ bp = Blueprint("api_robot", __name__)
 
 @bp.route("/api/test_route", methods=["POST"])
 def api_test_route():
-    """테스트 경로 — 연결된 로봇마다 제자리에서 직진 2m → 좌회전 1.5m. 상황 해제로 출발점 복귀"""
+    """테스트 경로 — 연결된 로봇마다 제자리에서 직진 2m → 좌회전 1.5m. 상황 해제로 중단"""
     keys = [k for k in ("floor2", "rear", "floor1") if _active(k)]
     if not keys:
         return jsonify({"ok": False, "error": "연결된 로봇 없음"}), 400

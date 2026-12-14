@@ -22,14 +22,13 @@ from .config import (
     DEPLOY_STILL_SEC,
     DEPLOY_THEN_TEST,
     DEPLOY_TURN_WAIT_SEC,
-    TARGET_MODES,
     _ARROW,
     _route_to_path,
 )
 from .hw import _halt, _is_real, _org_off, _pos, _sim_pose, _raw, _set_led, _set_matrix
 from .manual import _queue_tts
 from .nav import REST_SETTLE_SEC, _nav_to, _reset_origin, _run_path, _run_path_time, _trail, _trail_lock, _wpts
-from .state import _active, _mark_motion_end, _state_lock, _test_running, log_event, raise_exception, rt, state
+from .state import _active, drive_speed, _mark_motion_end, _state_lock, _test_running, log_event, raise_exception, rt, state
 
 DEPLOY_COLOR      = (255, 160, 0)   # 출동 배치 중 LED (주황)
 WAIT_COLOR        = (255, 255, 0)   # 대피자 기다리는 중 LED (노랑)
@@ -90,7 +89,7 @@ def _deploy_r2(gen, slot_cm, gap_cm, r1_on, out, side_m):
         state[key]["done"] = False
         state[key]["step"] = 1
     _set_led(bolt, *DEPLOY_COLOR)
-    speed = min(255, int(state["speeds"][key] * TARGET_MODES[state["target"]]["mps"]))
+    speed = drive_speed(key)
     ctx = {"start": _pos(key, bolt), "raw0": _raw(key) if _is_real(bolt) else None}
     with _trail_lock:
         if not _wpts[key] and ctx["start"] is not None:
@@ -236,7 +235,7 @@ def _deploy(gen):
         return False
     # 실제 R1–R2 거리 (R2 좌표 기준) — 새 원점에서 R2를 '간격보다 더 뒤'에 둘 만큼
     measured = result.get("gap_cm") if r1_on and r2_on else None
-    # 지금 보는 방향 = 새 0°, 지금 자리 = 새 출발점 → 기존 경로·R2 따라가기·평시 복귀(배치 자리로)를 그대로 쓴다
+    # 지금 보는 방향 = 새 0°, 지금 자리 = 새 출발점 → 기존 경로·R2 따라가기를 그대로 쓴다
     for k, bolt in (("floor2", rt.bolt_2f), ("rear", rt.bolt_r2)):
         if not _active(k):
             continue
@@ -298,7 +297,7 @@ def run_deploy_test(gen):
     try:
         if not _deploy(gen):
             if gen == rt.run_gen:
-                log_event("⚠ 수납함 출동 배치 실패 — '상황 해제'로 수납함 앞 출발점 복귀")
+                log_event("⚠ 수납함 출동 배치 실패 — '상황 해제'로 중단")
             return
         if not DEPLOY_THEN_TEST:                            # 출동만 — 다음은 재난 트리거로
             log_event("📦 출동 완료 — 이 자리에서 재난 트리거(화재·지진·정전)를 누르면 고른 2층 경로로 출발")

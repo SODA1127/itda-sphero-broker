@@ -7,7 +7,7 @@ from flask import Blueprint, jsonify, request as flask_request
 from .. import matrix as _mx
 from ..aim import PHONE_HEADING_MAX_AGE
 from ..follow import _set_ir
-from ..hw import _drive, _drive_reverse, _halt, _set_matrix
+from ..hw import _drive, _drive_reverse, _halt, _set_matrix, _steer_deg, steer_nudge
 from ..manual import (
     MANUAL_MATRIX,
     MANUAL_TURN_DEG,
@@ -24,6 +24,35 @@ from ..manual import (
 from ..state import _active, _robots_in_motion, log_event, rt, state
 
 bp = Blueprint("api_manual", __name__)
+
+STEER_STEP_DEG = 5      # 자동 주행 중 R2 방향 미세 조정 한 번에 도는 각도 (보고서 대시보드 기능)
+STEER_MAX_DEG  = 30     # 누적 한도 — 이보다 크게 틀어졌으면 수동 조작이 맞음
+
+
+@bp.route("/api/r2/steer", methods=["POST"])
+def api_r2_steer():
+    """자동 주행 중 R2 방향 미세 조정 — {"dir": -1|1} 왼쪽·오른쪽 5°. 상황 해제·리셋·에임 때 0°로 돌아감"""
+    data = flask_request.get_json(silent=True) or {}
+    try:
+        d = int(data.get("dir", 0))
+    except (TypeError, ValueError):
+        d = 0
+    if d not in (-1, 1):
+        return jsonify({"ok": False, "error": "dir는 -1(왼쪽) 또는 1(오른쪽)"}), 400
+    if not _active("rear"):
+        return jsonify({"ok": False, "error": "R2 연결 안 됨"}), 400
+    if state["estop"]:
+        return jsonify({"ok": False, "error": "비상 정지 중"}), 400
+    if state["manual"]["on"]:
+        return jsonify({"ok": False, "error": "수동 조작 중 — WASD로 방향을 바꾸세요"}), 400
+    if not state["rear"]["moving"]:
+        return jsonify({"ok": False, "error": "R2가 자동 주행 중일 때만 조정"}), 400
+    if abs(_steer_deg("rear") + d * STEER_STEP_DEG) > STEER_MAX_DEG:
+        return jsonify({"ok": False, "error": f"누적 ±{STEER_MAX_DEG}°까지 — 더 틀어졌으면 수동 조작"}), 400
+    total = steer_nudge("rear", rt.bolt_r2, d * STEER_STEP_DEG)
+    log_event(f"  ↔ R2 방향 미세 조정 {'오른쪽' if d > 0 else '왼쪽'} {STEER_STEP_DEG}° (누적 {total:+g}°)")
+    return jsonify({"ok": True, "steer": total})
+
 
 
 @bp.route("/api/manual", methods=["POST"])
@@ -111,7 +140,7 @@ def api_matrix_preview():
     data = flask_request.get_json(silent=True) or {}
     name = data.get("pattern")
     robots = [k for k in (data.get("robots") or []) if k in _ROBOT_LABEL]
-    if name is not None and name not in _mx.PATTERNS:
+    if name is not None and name not in _mx.LABELS:
         return jsonify({"ok": False, "error": "알 수 없는 화면"}), 400
     if not robots:
         return jsonify({"ok": False, "error": "로봇을 하나 이상 고르세요"}), 400

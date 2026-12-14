@@ -10,7 +10,7 @@
     python3.9 sphero_broker.py --port 5002  # 포트 변경
 
 대시보드: http://localhost:5001
-트리거:   2F Sphero 세게 흔들기 (가속도 2.5G↑) 또는 대시보드 버튼
+트리거:   R4(수납함) 흔들림 1G ± 0.5G · 조도 30 lux 미만 3초, 또는 대시보드 버튼
 """
 
 from bandi.app import main

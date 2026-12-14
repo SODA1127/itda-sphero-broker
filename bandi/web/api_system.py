@@ -8,6 +8,7 @@ from flask import Blueprint, Response, jsonify, request as flask_request
 
 from ..ble import _broker_main
 from ..config import (
+    r2_speed_of,
     DEFAULT_SPEEDS,
     DISASTERS,
     EXCEPTIONS,
@@ -22,9 +23,9 @@ from ..config import (
     _path_json,
 )
 from .. import matrix as _mx
-from ..hw import _bolt_of, _halt, _idle, _is_real, _pos, _set_led
+from ..hw import _bolt_of, _halt, _idle, _is_real, _pos, _set_led, _steer_deg, steer_reset
 from ..manual import _tts, manual_speed
-from ..nav import _return_home
+# from ..nav import _return_home      # 평시 복귀 꺼 둠 (상황 해제 참고)
 from ..scenario import trigger_signal
 from ..state import (
     _active,
@@ -76,7 +77,6 @@ def api_status():
                               "age": round(time.time() - state["phone"]["ts"], 1) if state["phone"]["ts"] else None},
             "aim":           state["aim"],
             "speeds":        state["speeds"],
-            "r2_delay":      state["r2_delay"],
             "turn_pause":    state["turn_pause"],
             "aim_trim":      state["aim_trim"],
             "r2_dist_pct":   state["r2_dist_pct"],
@@ -85,6 +85,7 @@ def api_status():
             "deploy_slot":   state["deploy_slot"],
             "deploy":        state["deploy"],
             "test_running":  _test_running["on"],
+            "r2_steer":      _steer_deg("rear"),
             "manual":        {**{k: state["manual"][k] for k in ("on", "reason", "heading", "cmd")},
                               "speed": manual_speed()},
             "ir":            state.get("ir", "off"),
@@ -138,20 +139,21 @@ def api_trigger():
 def api_disaster():
     kind = (flask_request.get_json(silent=True) or {}).get("type")
     if kind == "clear":
-        returning = [k for k in ("floor2", "rear", "floor1") if _active(k) and state[k].get("returning")]
-        if returning:          # 이미 복귀 중 — 다시 누르면 복귀가 겹쳐 같은 로봇을 여럿이 움직임
-            names = ", ".join(_AIM_LABEL[k] for k in returning)
-            log_event(f"⚠ 이미 평시 복귀 중 ({names}) — 상황 해제 무시")
-            return jsonify({"ok": False, "error": f"이미 복귀 중 ({names})"}), 409
+        # 평시 복귀(출발점으로 되돌아가기)는 보고서 범위 밖이라 꺼 둠 — 다시 쓰려면 아래 주석과 _return_home import를 살림
+        # returning = [k for k in ("floor2", "rear", "floor1") if _active(k) and state[k].get("returning")]
+        # if returning:          # 이미 복귀 중 — 다시 누르면 복귀가 겹쳐 같은 로봇을 여럿이 움직임
+        #     names = ", ".join(_AIM_LABEL[k] for k in returning)
+        #     log_event(f"⚠ 이미 평시 복귀 중 ({names}) — 상황 해제 무시")
+        #     return jsonify({"ok": False, "error": f"이미 복귀 중 ({names})"}), 409
         api_reset()
-        log_event("🟢 상황 해제 — 전 로봇 평시 복귀")
-        gen = rt.run_gen
-        if _active("rear"):
-            with _state_lock:
-                state["rear"]["returning"] = True      # R1이 R2보다 먼저 움직이지 않게
-        for k in ("floor2", "rear", "floor1"):
-            if _active(k):
-                threading.Thread(target=_return_home, args=(k, gen), daemon=True).start()
+        log_event("🟢 상황 해제 — 로봇은 그 자리에 정지 (출발점에 다시 두고 자동 에임)")
+        # gen = rt.run_gen
+        # if _active("rear"):
+        #     with _state_lock:
+        #         state["rear"]["returning"] = True      # R1이 R2보다 먼저 움직이지 않게
+        # for k in ("floor2", "rear", "floor1"):
+        #     if _active(k):
+        #         threading.Thread(target=_return_home, args=(k, gen), daemon=True).start()
         return jsonify({"ok": True})
     if kind not in DISASTERS:
         return jsonify({"ok": False, "error": "unknown type"}), 400
@@ -213,6 +215,7 @@ def api_reset():
         rt.triggered = False
     for k in _ROBOT_KEYS:                    # ⓪ 평소 대기 — LED·매트릭스 끔
         _idle(k)
+        steer_reset(k)
     if _is_real(rt.bolt_r4):                 # R4(감지 로봇) — 경보 화면 끄고 흐린 파랑(감지 대기)으로
         _mx.off("spare")
         _set_led(rt.bolt_r4, 0, 0, 60)
@@ -238,7 +241,7 @@ def api_estop():
                 _halt(k, _bolt_of(k), 0)
                 _mx.redraw(k)
     threading.Thread(target=_again, daemon=True).start()
-    log_event("🛑 비상 정지 — 모든 로봇 그 자리 정지 ('상황 해제'로 복귀, '리셋'으로 대기)")
+    log_event("🛑 비상 정지 — 모든 로봇 그 자리 정지 ('상황 해제'·'리셋'으로 풂)")
     return jsonify({"ok": True})
 
 @bp.route("/api/speeds", methods=["POST"])
@@ -246,7 +249,7 @@ def api_speeds():
     """주행 속도 설정 (0~255) — 다음 주행부터 적용, 파일에 저장해 재시작 후에도 유지"""
     data = flask_request.get_json(silent=True) or {}
     new = dict(state["speeds"])
-    for k in DEFAULT_SPEEDS:
+    for k in ("floor2", "floor1"):             # R2는 직접 정하지 않음 — R1 × 1.6
         if k in data:
             try:
                 v = int(data[k])
@@ -255,6 +258,7 @@ def api_speeds():
             if not 1 <= v <= 255:
                 return jsonify({"ok": False, "error": f"{_AIM_LABEL[k]} 속도는 1~255"}), 400
             new[k] = v
+    new["rear"] = r2_speed_of(new["floor2"])
     gap = state["follow_gap"]
     if "follow_gap" in data:
         try:
@@ -287,24 +291,15 @@ def api_speeds():
             return jsonify({"ok": False, "error": "수납함 칸 간격이 숫자가 아님"}), 400
         if not 10 <= slot <= 150:
             return jsonify({"ok": False, "error": "수납함 칸 간격은 10~150cm"}), 400
-    delay = state["r2_delay"]
-    if "r2_delay" in data:
-        try:
-            delay = round(float(data["r2_delay"]), 1)
-        except (TypeError, ValueError):
-            return jsonify({"ok": False, "error": "R2 출발 지연이 숫자가 아님"}), 400
-        if not 0 <= delay <= 30:
-            return jsonify({"ok": False, "error": "R2 출발 지연은 0~30초"}), 400
     with _state_lock:
         state["speeds"] = new
-        state["r2_delay"] = delay
         state["turn_pause"] = pause
         state["r2_dist_pct"] = dist_pct
         state["follow_gap"] = gap
         state["deploy_slot"] = slot
     _save_settings()
-    log_event(f"⚙ 주행 속도 — R1 {new['floor2']} · R2 {new['rear']} (출발 {delay:g}초 지연, 거리 {dist_pct:g}%) · R3 {new['floor1']} · 꺾기 전 {pause:g}초 정지 · 간격 {gap*100:g}cm · 수납함 칸 간격 {slot:g}cm (다음 주행부터)")
-    return jsonify({"ok": True, "speeds": new, "r2_delay": delay, "turn_pause": pause, "r2_dist_pct": dist_pct,
+    log_event(f"⚙ 주행 속도 — R1 {new['floor2']} · R2 {new['rear']} (거리 {dist_pct:g}%) · R3 {new['floor1']} · 꺾기 전 {pause:g}초 정지 · 간격 {gap*100:g}cm · 수납함 칸 간격 {slot:g}cm (다음 주행부터)")
+    return jsonify({"ok": True, "speeds": new, "turn_pause": pause, "r2_dist_pct": dist_pct,
                     "follow_gap": gap, "deploy_slot": slot})
 
 @bp.route("/api/disconnect", methods=["POST"])

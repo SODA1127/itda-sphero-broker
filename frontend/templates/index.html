@@ -42,8 +42,8 @@
         <button class="dz fire"  id="dzfire"  onclick="sendDisaster('fire')"><span class="ico">🔥</span>화재<small>서버 신호</small></button>
         <button class="dz quake" id="dzquake" onclick="sendDisaster('quake')"><span class="ico">🌍</span>지진<small>가속도계 감지</small></button>
         <button class="dz black" id="dzblack" onclick="sendDisaster('black')"><span class="ico">💡</span>정전<small>조도 센서 감지</small></button>
-        <button class="dz dz-clear" onclick="sendDisaster('clear')">상황 해제 · 평시 복귀</button>
-        <button class="dz dz-clear dz-estop" id="dzestop" onclick="sendEstop()">🛑 비상 정지 — 모든 로봇 그 자리 정지 (복귀 안 함)</button>
+        <button class="dz dz-clear" onclick="sendDisaster('clear')">상황 해제 · 그 자리 정지</button>
+        <button class="dz dz-clear dz-estop" id="dzestop" onclick="sendEstop()">🛑 비상 정지 — 모든 로봇 그 자리 정지 · 매트릭스 빨강</button>
         <button class="dz dz-clear dz-test" onclick="testRoute()">🧪 테스트 경로 — ㄱ자 (직진 2m → 좌회전 1.5m)</button>
         <button class="dz dz-clear dz-test" id="btnDeploy" onclick="deployTest()">📦 수납함 출동 — 나와서 R1 앞·R2 뒤 배치 (이어서 재난 트리거)</button>
         <button class="dz dz-clear dz-test" id="btnBox" onclick="toggleBox()">📦 수납함 출동 모드 —</button>
@@ -142,7 +142,7 @@
     </div>
     <!-- 예외 처리 -->
     <div class="card">
-      <h2>예외 처리 E1–E5</h2>
+      <h2>예외 처리</h2>
       <div class="excepts" id="excepts"></div>
       <div class="note">E4·E5는 주행 중 자동 표시. 항목을 누르면 시연용으로 수동 발생 (표시·로그만, 로봇 동작은 바뀌지 않음).</div>
     </div>
@@ -236,9 +236,8 @@
     <h2>주행 속도 (1~255) — 다음 주행부터 적용 · 재시작해도 유지</h2>
     <div class="input-row">
       <div class="field"><label>R1 앞 (2층 선두)</label><input id="spd_floor2" type="number" min="1" max="255"></div>
-      <div class="field"><label>R2 뒤 (2층 후방 · 폰 탑재)</label><input id="spd_rear" type="number" min="1" max="255"></div>
+      <div class="field"><label>R2 뒤 (2층 후방 · 폰 탑재) — R1 × 1.6 자동, 어린이·노인 × 1.2 더</label><input id="spd_rear" type="number" min="1" max="255" disabled></div>
       <div class="field"><label>R3 (1층)</label><input id="spd_floor1" type="number" min="1" max="255"></div>
-      <div class="field"><label>R2 출발 지연 (초)</label><input id="spd_r2delay" type="number" min="0" max="30" step="0.5"></div>
       <div class="field"><label>꺾기 전 정지 (초)</label><input id="spd_turnpause" type="number" min="0" max="10" step="0.5"></div>
       <div class="field"><label>R2 거리 보정 (%) — 덜 가면 올림</label><input id="spd_r2dist" type="number" min="50" max="200" step="1"></div>
       <div class="field"><label>전방–후방 간격 (cm) — R1이 R2보다 앞에서 출발</label><input id="spd_gap" type="number" min="10" max="1400" step="10"></div>
@@ -314,6 +313,9 @@
     <div class="manual-row">
       <button class="btn btn-manual" id="btnManual" onclick="toggleManual()">🎮 수동 조작</button>
       <button class="btn btn-ghost" onclick="simIrLost()" title="따라가다 IR이 끊긴 상황을 흉내 내 수동 조작으로 넘김">📡 IR 끊김 테스트</button>
+      <button class="btn btn-ghost" onclick="steerR2(-1)" title="자동 주행 중 R2 진행 방향을 왼쪽으로 5°">⟲ 5°</button>
+      <button class="btn btn-ghost" onclick="steerR2(1)" title="자동 주행 중 R2 진행 방향을 오른쪽으로 5°">⟳ 5°</button>
+      <span class="sub-label" id="steerR2" style="margin:0;">방향 조정 0°</span>
       <span class="ir-chip" id="irChip" title="R2 IR 수신기로 R1 인식 여부 — 따라가는 동안만 확인">IR —</span>
     </div>
     <div class="manual-panel" id="manualPanel" hidden>

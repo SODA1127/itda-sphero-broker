@@ -5,7 +5,7 @@ function testRoute() {
     .then(j => {
       const note = document.getElementById('triggerNote');
       note.innerHTML = j.ok
-        ? `<b>🧪 테스트 경로</b> — ${j.robots} R1 직진 2m → 좌회전 1.5m, R2는 간격만큼 뒤에서 R1이 꺾은 곳에서 꺾음 (이벤트 로그에 구간 표시). 끝나면 '상황 해제'로 출발점 복귀`
+        ? `<b>🧪 테스트 경로</b> — ${j.robots} R1 직진 2m → 좌회전 1.5m, R2는 간격만큼 뒤에서 R1이 꺾은 곳에서 꺾음 (이벤트 로그에 구간 표시). 끝나면 '상황 해제' 후 로봇을 출발점에 다시 두고 자동 에임`
         : '⚠ ' + j.error;
       update();
     })
@@ -17,8 +17,8 @@ function deployTest() {
     .then(j => {
       const note = document.getElementById('triggerNote');
       note.innerHTML = !j.ok ? '⚠ ' + j.error : j.then_test
-        ? `<b>📦 수납함 출동 테스트</b> — ${j.robots}: 0.8m 나와 왼쪽으로 꺾어 R1 앞·R2 뒤 배치 → R1·R2 사이에 ${j.still_sec}초 머물면(카메라 다가옴·정지·멀어짐) "경로 안내를 시작합니다" 후 ㄱ자 테스트 경로. 중단·복귀는 '상황 해제'`
-        : `<b>📦 수납함 출동</b> — ${j.robots}: 0.8m 나와 왼쪽으로 꺾어 R1 앞·R2 뒤 배치만 하고 멈춤. 배치가 끝나면 재난 트리거(화재·지진·정전)로 고른 2층 경로 시험. 수납함 앞으로 복귀는 '상황 해제'`;
+        ? `<b>📦 수납함 출동 테스트</b> — ${j.robots}: 0.8m 나와 왼쪽으로 꺾어 R1 앞·R2 뒤 배치 → R1·R2 사이에 ${j.still_sec}초 머물면(카메라 다가옴·정지·멀어짐) "경로 안내를 시작합니다" 후 ㄱ자 테스트 경로. 중단은 '상황 해제'`
+        : `<b>📦 수납함 출동</b> — ${j.robots}: 0.8m 나와 왼쪽으로 꺾어 R1 앞·R2 뒤 배치만 하고 멈춤. 배치가 끝나면 재난 트리거(화재·지진·정전)로 고른 2층 경로 시험. 중단은 '상황 해제'`;
       update();
     })
     .catch(console.error);
@@ -38,8 +38,8 @@ function renderDeploy(d) {
   boxOn = !!d.box_mode;
   const bb = document.getElementById('btnBox');
   bb.textContent = boxOn
-    ? `📦 수납함 출동 모드: 켜짐 — 정전·지진 때 나와서 대피자 확인 뒤 출발 (${dp.placed ? '지금 나와 있음' : '수납함 안'})`
-    : '📦 수납함 출동 모드: 꺼짐 — 정전·지진 때 지금 자리에서 바로 출발';
+    ? `📦 수납함 출동 모드: 켜짐 — 화재·정전·지진 때 나와서 대피자 확인 뒤 출발 (${dp.placed ? '지금 나와 있음' : '수납함 안'})`
+    : '📦 수납함 출동 모드: 꺼짐 — 지금 자리에서 바로 출발';
 }
 let boxOn = true;
 function toggleBox() { postJSON('/api/box_mode', { on: !boxOn }); }

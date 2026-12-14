@@ -27,7 +27,7 @@ from .config import (
     _path_meters,
     _route_to_path,
 )
-from .follow import _run_r2_delayed, _run_r2_follow
+from .follow import _run_r2, _run_r2_follow
 from .hw import _drive, _halt, _is_real, _set_led
 from .manual import _queue_tts
 from .nav import _run_path, _trail, _trail_lock
@@ -74,7 +74,7 @@ def trigger_signal(source: str = "unknown", disaster: str = None):
     with _trail_lock:
         away = [_AIM_LABEL[k] for k, t in _trail.items() if t]
     if away:
-        log_event(f"⚠ {', '.join(away)} 출발점이 아님 — 지금 위치에서 경로 시작 (먼저 '상황 해제'로 복귀 권장)")
+        log_event(f"⚠ {', '.join(away)} 출발점이 아님 — 지금 위치에서 경로 시작 (출발점에 다시 두고 자동 에임 권장)")
     log_event(f"🚨 {d['icon']} {d['label']} 신호 수신 [{source}] — {d['src']}")
     log_event(f"  안내 대상: {mode['icon']} {mode['label']} · {mode['mps']} m/s · "
               f"LED {mode['led']} · 음성 {mode['voice']}")
@@ -151,7 +151,7 @@ def _run_2f_then_1f(gen):
         if not live():
             return
 
-    # 수납함 출동 모드 — 정전·지진: 수납함에서 나와 배치 → 대피자 3초 머묾 확인 → "경로 안내를 시작합니다"
+    # 수납함 출동 모드 — 화재·정전·지진 공통: 수납함에서 나와 배치 → 대피자 3초 머묾 확인 → "경로 안내를 시작합니다"
     if state["box_mode"] and state["disaster"] in BOX_DISASTERS and (_active("floor2") or _active("rear")):
         from .deploy import _deploy, _set_stage, _wait_person      # deploy → scenario 순환 import 방지
         if not state["deploy"].get("placed"):
@@ -159,7 +159,7 @@ def _run_2f_then_1f(gen):
             if not _deploy(gen):
                 _set_stage("")
                 if live():
-                    log_event("⚠ 수납함 출동 실패 — 대피 중단 ('상황 해제'로 복귀)")
+                    log_event("⚠ 수납함 출동 실패 — 대피 중단 ('상황 해제')")
                 return
         else:
             log_event("📦 이미 수납함에서 나와 있음 — 대피자 확인부터")
@@ -187,7 +187,7 @@ def _run_2f_then_1f(gen):
         raise_exception("E5", "R3 미연결 → 1층 인수인계 불가")
     _set_phase("guiding")
     if r2_on:
-        threading.Thread(target=_run_r2_delayed, args=(gen, state["r2_delay"], path_r2), daemon=True).start()
+        threading.Thread(target=_run_r2, args=(gen, path_r2), daemon=True).start()
     if r1_on or r2_on:
         if not r1_on:
             log_event("ℹ️  R1 미연결 — R2만 R1 경로를 따라 주행")

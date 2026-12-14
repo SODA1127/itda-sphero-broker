@@ -1,4 +1,4 @@
-"""위치 기반 주행 — 경로 구간 주행(위치/시간 기반), 좌표축 보정, 평시 복귀(U턴 포함)"""
+"""위치 기반 주행 — 경로 구간 주행(위치/시간 기반), 좌표축 보정, 평시 복귀(U턴 포함 — 지금은 호출 안 함)"""
 
 import math
 import threading
@@ -8,6 +8,8 @@ from . import matrix as _mx
 from .config import (DRIVE_MPS, FOLLOW_END_GAP_M, SPEED_REF, TARGET_MODES, VOICE_TURN, _AIM_LABEL,
                      _ROBOT_KEYS, _path_meters)
 from .hw import (
+    steer_reset,
+    _steer_deg,
     _angle_of,
     _bolt_of,
     _drive,
@@ -31,6 +33,7 @@ from .hw import (
 )
 from .manual import _queue_tts
 from .state import (
+    drive_speed,
     _active,
     _mark_motion_end,
     _save_settings,
@@ -206,6 +209,7 @@ def _reset_origin(key, bolt):
             log_event(f"  [위치 원점 리셋 오류] {e}")
     _loc_rot[key] = None
     _org_off[key] = (0.0, 0.0)
+    steer_reset(key)
     _sim_pose[key][:4] = [0.0, 0.0, 0, 0]
     with _trail_lock:
         _wpts[key] = []
@@ -348,8 +352,7 @@ def _run_path_nav(bolt, path, state_key, label, move_color, done_color, gen=None
         state[state_key]["done"]   = False
         state[state_key]["step"]   = 0
     _set_led(bolt, *move_color)
-    factor = TARGET_MODES[state["target"]]["mps"]
-    speed = min(255, int(state["speeds"][state_key] * factor))
+    speed = drive_speed(state_key)
     turn_pause = state["turn_pause"] if turn_pause is None else turn_pause
     meters = _path_meters(path)
     offs = [(0.0, 0.0)]
@@ -437,6 +440,7 @@ def _run_path(bolt, path, state_key, label, move_color, done_color, gen=None, tu
     log_event(f"  ⏱ {label} 위치 센서 없음 — 시간 기반 주행")
     return _run_path_time(bolt, path, state_key, label, move_color, done_color, gen, turn_pause)
 
+# 평시 복귀 — 상황 해제에서 호출을 주석 처리해 지금은 쓰지 않음 (web/api_system.py api_disaster 참고)
 def _return_home(key, gen):
     """위치를 알면 지나온 지점을 거꾸로 거쳐 출발 좌표로, 모르면 시간 되짚기"""
     try:
@@ -685,7 +689,7 @@ def _run_path_time(bolt, path, state_key, label, move_color, done_color, gen=Non
             turn = (heading - prev_heading) % 360
             if bolt is not None:
                 try:
-                    bolt.drive_control.roll_stop(prev_heading)
+                    bolt.drive_control.roll_stop(int(prev_heading + _steer_deg(state_key)) % 360)
                 except Exception:
                     pass
             _show_turn(state_key, bolt, move_color, turn)
@@ -702,13 +706,13 @@ def _run_path_time(bolt, path, state_key, label, move_color, done_color, gen=Non
 
         if duration > 0:
             prev_heading = heading
-            speed    = min(255, int(my_speed * factor))
+            speed    = drive_speed(state_key)
             duration = round(duration * time_scale / factor, 2)
             log_event(f"  → {label} step {i+1}/{len(path)}: "
                       f"속도={speed}  방향={heading}°  {duration}s  [{char}]")
             if bolt is not None:
                 try:
-                    bolt.drive_control.roll_start(heading, speed)
+                    bolt.drive_control.roll_start(int(heading + _steer_deg(state_key)) % 360, speed)
                 except Exception as e:
                     log_event(f"  [이동 오류] {e}")
                     raise_exception("E4", f"{label} 명령 실패 — 남은 경로 계속 진행")
@@ -727,7 +731,7 @@ def _run_path_time(bolt, path, state_key, label, move_color, done_color, gen=Non
             log_event(f"  → {label} 정지 (핸드오프 포인트)  [{char}]")
             if bolt is not None:
                 try:
-                    bolt.drive_control.roll_stop(heading)
+                    bolt.drive_control.roll_stop(int(heading + _steer_deg(state_key)) % 360)
                 except Exception:
                     pass
 

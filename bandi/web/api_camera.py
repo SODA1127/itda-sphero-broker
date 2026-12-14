@@ -6,11 +6,11 @@ import time
 from flask import Blueprint, jsonify, request as flask_request
 
 from ..camera import (
-    BLIND_BACK_TTS,
-    BLIND_LOST_SEC,
-    BLIND_LOST_TTS,
-    BLIND_REPEAT_SEC,
-    BLIND_REPEAT_TTS,
+    LOST_BACK_TTS,
+    LOST_SEC,
+    LOST_TTS,
+    LOST_REPEAT_SEC,
+    LOST_REPEAT_TTS,
     _FOLLOW_INTERVAL,
     _follow,
     _follow_lock,
@@ -136,23 +136,23 @@ def api_follow_direction():
         elif _follow["seen"]:
             _follow["lost_since"] = _follow["lost_since"] or now
             last = _follow["lost_alert_ts"]
-            if now - _follow["lost_since"] >= BLIND_LOST_SEC:
+            if now - _follow["lost_since"] >= LOST_SEC:
                 if last is None:
-                    speak = BLIND_LOST_TTS
-                elif now - last >= BLIND_REPEAT_SEC:
-                    speak = BLIND_REPEAT_TTS
+                    speak = LOST_TTS
+                elif now - last >= LOST_REPEAT_SEC:
+                    speak = LOST_REPEAT_TTS
                 if speak:
                     _follow["lost_alert_ts"] = now
         lost_for = now - _follow["lost_since"] if _follow["lost_since"] else 0
 
-    if speak == BLIND_LOST_TTS:
+    if speak == LOST_TTS:
         log_event(f"👀 R2 카메라: 대피자 시야 이탈 {lost_for:.0f}초 → 폰 음성 안내 + R1 ↓ 노랑")
         _queue_tts(speak)
     elif speak:
         _queue_tts(speak, log=False)
     elif back:
         log_event("👀 R2 카메라: 대피자 다시 보임 → 경로 복귀 안내")
-        _queue_tts(BLIND_BACK_TTS)
+        _queue_tts(LOST_BACK_TTS)
     # R1 매트릭스: 이탈 안내 중이고 R1이 유도 중이면 ↓ 사람 쪽 화살표(노랑 깜빡), 아니면 걷어 냄
     lost_now = _follow["lost_alert_ts"] is not None
     _mx.overlay("floor2", "person" if lost_now and state["floor2"]["moving"] else None)
@@ -260,7 +260,6 @@ def api_follow_status():
         d = dict(_follow)
     d["fallen_secs"] = round(now - d["fallen_since"], 1) if d["fallen_since"] else 0
     d["lost_secs"]   = round(now - d["lost_since"], 1) if d["lost_since"] else 0
-    d["blind"]       = state["target"] == "blind"
     d["stale_secs"]  = round(now - d["last_ts"], 1) if d["last_ts"] else None
     with _frame_lock:
         d["preview_ts"] = rt.frame_ts

@@ -9,7 +9,6 @@ import time
 
 from .config import (
     DEFAULT_DEPLOY_SLOT_CM,
-    DEFAULT_R2_DELAY_SEC,
     DEFAULT_R2_DIST_PCT,
     DEFAULT_TURN_PAUSE_SEC,
     EVAC_PATH_1F,
@@ -20,11 +19,13 @@ from .config import (
     FOLLOW_GAP_M,
     GAP_MAX_M,
     GAP_MIN_M,
+    R2_SLOW_MODE_BOOST,
     SPEED_FILE,
     SPHERO_1F_NAME,
     SPHERO_2F_NAME,
     SPHERO_R2_NAME,
     SPHERO_R4_NAME,
+    TARGET_MODES,
     _load_aim_trim,
     _load_route,
     _load_setting,
@@ -77,7 +78,6 @@ state = {
               "spare": SPHERO_R4_NAME},
     "connecting": False,
     "speeds": _load_speeds(),
-    "r2_delay": _load_setting("r2_delay", DEFAULT_R2_DELAY_SEC, 0, 30),
     "turn_pause": _load_setting("turn_pause", DEFAULT_TURN_PAUSE_SEC, 0, 10),
     "aim_trim": _load_aim_trim(),
     "r2_dist_pct": _load_setting("r2_dist_pct", DEFAULT_R2_DIST_PCT, 50, 200),
@@ -115,6 +115,15 @@ def log_event(msg: str):
 _trigger_lock    = threading.Lock()
 
 _broker_stop_evt = threading.Event()
+
+def drive_speed(key):
+    """실제 주행 속도(0~255) = 기본 속도 × 안내 대상 모드 배율.
+    R2는 기본 속도가 R1 × 1.6이고, 어린이·노인 모드에서 1.2배를 더 곱함 (보고서 2-4)"""
+    mode = state["target"]
+    v = state["speeds"][key] * TARGET_MODES[mode]["mps"]
+    if key == "rear" and mode != "normal":
+        v *= R2_SLOW_MODE_BOOST
+    return min(255, int(v))
 
 def _robots_in_motion() -> bool:
     return any(state[k]["moving"] or state[k].get("returning") for k in ("floor2", "rear", "floor1"))
@@ -169,7 +178,7 @@ _test_running = {"on": False}
 
 def _save_settings():
     with _state_lock:
-        data = {**state["speeds"], "r2_delay": state["r2_delay"],
+        data = {**state["speeds"],
                 "turn_pause": state["turn_pause"], "aim_trim": state["aim_trim"],
                 "r2_dist_pct": state["r2_dist_pct"], "follow_gap": state["follow_gap"],
                 "route": state["route"],
