@@ -78,7 +78,6 @@ IDLE → ARMED → GUIDING → HANDOFF → COMPLETE 흐름과 예외 처리 E2�
 | `floorplan_1f.png`, `floorplan_2f.png` | 대시보드용 팔달관 1·2층 도면 |
 | `brand/` | BANDI 로고(투명 배경) · 심볼 · 파비콘 |
 | `팔달관_도면.pdf`, `팔달관_도면.html` | 층별 도면 원본 (실측 기입용) |
-| `재난대피로봇_시연/index.html` | 단독 시연 페이지 (서버 없이 애니메이션만) |
 | `동작 알고리즘 개선안 v2.md` | 알고리즘 설계 문서 |
 | `Sphero 제약 시트.md` | Sphero BOLT 제약사항 정리 |
 
